@@ -2857,8 +2857,9 @@ const RIT = {
   },
   // Sobra da mensagem anterior vai inteira para a próxima (x + o que sobrou); as outras continuam com a média.
   // Ex.: 60 min para 10 = 6 min cada; respondeu em 1,5 min, a próxima fica com 6 + 4,5 = 10,5 min.
-  // O saldo positivo inteiro vai para a mensagem atual (tempo dela = x + saldo) e é gasto primeiro.
-  bonus() { const s = this.S; return Math.max(0, Math.min(s.saldo || 0, this.util(s.marca, this.hora(s.fim)))); },
+  // O saldo inteiro vai para a mensagem atual (tempo dela = x + saldo): folga soma e atraso tira.
+  // Assim, contagem positiva = terminar antes da hora de encerrar mantendo x nas próximas.
+  bonus() { const s = this.S; return Math.min(s.saldo || 0, this.util(s.marca, this.hora(s.fim))); },
   alvo() {
     const s = this.S;
     if (!s.pend) return 0;
@@ -2869,8 +2870,10 @@ const RIT = {
   rotulo(agora) {
     const s = this.S;
     if (!s.pend) return 'Esta mensagem';
-    const b = this.bonus(), resto = Math.max(0, b - this.util(s.marca, agora));
-    return `Esta mensagem · ${this.dur(this.alvo() - b)}` + (resto >= 1000 ? ` + ${this.dur(resto)} saldo` : '');
+    const b = this.bonus(), base = this.dur(this.alvo() - b);
+    if (b < 0) return b <= -1000 ? `Esta mensagem · ${base} − ${this.dur(-b)} saldo` : `Esta mensagem · ${base}`;
+    const resto = Math.max(0, b - this.util(s.marca, agora));
+    return `Esta mensagem · ${base}` + (resto >= 1000 ? ` + ${this.dur(resto)} saldo` : '');
   },
   relogio(ms) {
     const s = Math.floor(Math.abs(ms) / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
@@ -2967,17 +2970,21 @@ const RIT = {
     $('#ritLeft').textContent = s.pend;
     // Ao vivo, gasta primeiro o saldo (a sobra que veio da anterior) e depois o tempo normal da mensagem;
     // passou dos dois, o saldo fica negativo. A conta ao responder é a mesma.
-    const usado = s.pend ? this.util(s.marca, agora) : 0, bonusResta = Math.max(0, this.bonus() - usado);
-    const bal = s.saldo - Math.min(usado, this.bonus()) - Math.max(0, usado - this.alvo()), sb = $('#ritSaldo');
+    // Saldo positivo: é gasto primeiro e, acabando, fica negativo só depois de passar do tempo da mensagem.
+    // Saldo negativo: fica como está e só piora depois de passar do tempo normal (x).
+    const usado = s.pend ? this.util(s.marca, agora) : 0, bon = s.pend ? this.bonus() : 0;
+    const bal = bon >= 0 ? s.saldo - Math.min(usado, bon) - Math.max(0, usado - this.alvo())
+      : s.saldo - Math.max(0, usado - (this.alvo() - bon)), sb = $('#ritSaldo');
     sb.textContent = Math.abs(bal) < 1000 ? '0min' : (bal > 0 ? '+' : '−') + this.dur(bal);
     sb.className = Math.abs(bal) < 1000 ? '' : bal > 0 ? 'pos' : 'neg';
     const fb = $('#ritFore');
     if (!s.pend) { fb.textContent = s.feitas ? 'Feito' : '-'; fb.className = s.feitas ? 'pos' : ''; }
-    else if ((s.ult || []).length >= 3) {
-      // Ritmo das últimas 5 respostas (o começo lento do dia não pesa).
-      const f = this.somar(agora, s.ult.reduce((a, b) => a + b, 0) / s.ult.length * s.pend);
-      fb.textContent = hhmm(new Date(f)); fb.className = f > fim ? 'neg' : 'pos';
-    } else { fb.textContent = '-'; fb.className = ''; }
+    else {
+      // Respondendo esta agora e as outras no tempo normal (x): antes da hora de encerrar
+      // sempre que a contagem está positiva.
+      const f = this.somar(agora, (this.alvo() - this.bonus()) * (s.pend - 1));
+      fb.textContent = hhmm(new Date(f)); fb.className = f > fim + 999 ? 'neg' : 'pos';
+    }
     const tot = s.feitas + s.pend;
     $('#ritProg').style.width = (tot ? s.feitas / tot * 100 : 0) + '%';
     $('[data-rit="ok"]').disabled = !s.pend;
