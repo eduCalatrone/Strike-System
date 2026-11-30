@@ -349,6 +349,42 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 .chip.small { min-height: 40px; }
 .at-cli .round.small { width: 40px; height: 40px; border-radius: 10px; }
 
+/* Ritmo das respostas (topo de Mensagens): tempo para cada mensagem até a saída, sem o almoço */
+.rit { margin-top: 14px; padding: 14px 16px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 24px; overflow: hidden; }
+.rit-cd { display: grid; }
+.rit-cd span, .rit-nums small, .rit-cfg label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.rit-cd b { font: 800 60px/.9 var(--cond); letter-spacing: .01em; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 3.6ch; transition: color .2s; }
+.rit-cd b.over { color: var(--danger); }
+.rit-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.rit-nums small { display: block; }
+.rit-nums b { font: 700 25px/1.1 var(--cond); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rit .pos { color: var(--ok); }
+.rit .neg { color: var(--danger); }
+.rit-acts { display: flex; align-items: center; gap: 8px; }
+.rit-acts .btn { min-height: 52px; }
+.rit-acts .btn.primary { min-width: 150px; font-size: 16px; }
+.rit-acts .round { width: 44px; height: 44px; border-radius: 10px; }
+.rit-acts .round.on { background: var(--sel); color: var(--sel-ink); }
+.rit-cfg { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.rit-cfg label { display: grid; gap: 4px; }
+.rit-cfg input { height: 40px; border: 1px solid var(--line-2); background: var(--field); border-radius: 10px; padding: 0 10px; color: var(--ink); font-size: 15px; }
+.rit-cfg input[type=number] { width: 70px; text-align: center; -moz-appearance: textfield; }
+.rit-cfg input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.rit-step { display: flex; gap: 6px; }
+.rit-step .round { width: 40px; height: 40px; border-radius: 10px; font: 700 18px/1 var(--body); color: var(--ink); }
+.rit-cfg .link { margin-left: auto; align-self: center; color: var(--muted); }
+.rit-bar { grid-column: 1 / -1; height: 4px; margin: 0 -16px; background: var(--line); }
+.rit-bar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .4s var(--suave); }
+@media (max-width: 860px) {
+  .rit { grid-template-columns: auto minmax(0, 1fr); }
+  .rit-acts { grid-column: 1 / -1; }
+  .rit-acts .btn.primary { flex: 1; }
+}
+@media (max-width: 600px) {
+  .rit { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .rit-cd b { font-size: 54px; }
+  .rit-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .at-cols { display: grid; gap: 22px; margin-top: 8px; }
 @media (min-width: 1080px) { .at-cols { grid-template-columns: minmax(0, 1fr) 400px; align-items: start; } }
 .sec { margin-top: 18px; }
@@ -2452,6 +2488,7 @@ const AT = {
     if (!this.carregado) { main.innerHTML = ''; await this.carregar(); if (main.dataset.view !== 'mensagens') return; }
     const per = this.periodo;
     main.innerHTML = `<div id="atRoot" class="${this.editando ? 'editando' : ''}">
+      ${RIT.html()}
       <div class="at-bar">
         <div class="at-cli">
           <label for="atNomeCli">Cliente</label>
@@ -2482,6 +2519,7 @@ const AT = {
       </div>
     </div>`;
     this.desenhar();
+    RIT.tick();
   },
   ferramentas(tipo, i) {
     return `<div class="edit-tools"><button class="mini-btn" type="button" data-at-edit="${tipo}" data-i="${i}">Editar</button><button class="mini-btn del" type="button" data-at-del="${tipo}" data-i="${i}">Excluir</button></div>`;
@@ -2553,6 +2591,7 @@ const AT = {
     $('#atDt').textContent = d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace(/\./g, '');
     const pop = $('#atPop');
     if (pop) { const c = this.popConteudo(d); if (c) pop.innerHTML = c; else this.fecharPop(); }
+    RIT.tick();
     if (this.auto && $('#atPer') && $$('#atPer button.on')[0]?.dataset.per !== this.periodo) this.marcarPeriodo();
   },
   popConteudo(d) {
@@ -2704,15 +2743,151 @@ const AT = {
   },
 };
 
+/* ================= ritmo das respostas (WhatsApp) ================= */
+// Quanto tempo dá para cada mensagem até a hora de sair, sem contar o almoço.
+// Fica só neste aparelho (localStorage); vira o dia, zera as respondidas e mantém as pendentes.
+const RIT = {
+  KEY: 'protocolos:ritmo',
+  S: null, hist: [], cfgAberta: false,
+  novoDia() {
+    const sab = new Date().getDay() === 6, agora = Date.now();
+    return { dia: today(), pend: 0, feitas: 0, fim: sab ? '13:00' : '18:00', ai: sab ? '' : '12:00', af: sab ? '' : '14:00', marca: agora, inicio: agora, saldo: 0 };
+  },
+  carregar() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(this.KEY)); } catch {}
+    if (!s || typeof s !== 'object' || s.dia !== today()) { const p = s?.pend || 0; s = this.novoDia(); s.pend = p; this.hist = []; }
+    this.S = s;
+  },
+  salvar() { try { localStorage.setItem(this.KEY, JSON.stringify(this.S)); } catch {} },
+  snap() { this.hist.push(JSON.stringify(this.S)); if (this.hist.length > 60) this.hist.shift(); },
+  hora(h) { if (!h) return null; const [a, b] = h.split(':').map(Number); const d = new Date(); d.setHours(a, b, 0, 0); return d.getTime(); },
+  almoco() { const a = this.hora(this.S.ai), b = this.hora(this.S.af); return a != null && b != null && b > a ? [a, b] : null; },
+  util(a, b) {
+    if (b <= a) return 0;
+    const w = this.almoco();
+    return b - a - (w ? Math.max(0, Math.min(b, w[1]) - Math.max(a, w[0])) : 0);
+  },
+  somar(t, ms) {
+    const w = this.almoco();
+    if (w) { if (t >= w[0] && t < w[1]) t = w[1]; else if (t < w[0] && t + ms > w[0]) { ms -= w[0] - t; t = w[1]; } }
+    return t + ms;
+  },
+  alvo() { return this.S.pend > 0 ? this.util(this.S.marca, this.hora(this.S.fim)) / this.S.pend : 0; },
+  relogio(ms) {
+    const s = Math.floor(Math.abs(ms) / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+    return (ms < 0 ? '+' : '') + (h ? `${h}:${pad(m)}` : m) + ':' + pad(s % 60);
+  },
+  dur(ms) {
+    const s = Math.round(Math.abs(ms) / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+    return h ? `${h}h ${pad(m)}min` : m ? `${m}min ${pad(s % 60)}s` : `${s % 60}s`;
+  },
+  html() {
+    if (!this.S) this.carregar();
+    const s = this.S;
+    return `<section class="rit" id="rit">
+      <div class="rit-cd"><span id="ritSt">Esta mensagem</span><b id="ritCd">0:00</b></div>
+      <div class="rit-nums">
+        <div><small>Média</small><b id="ritAvg">-</b></div>
+        <div><small>Faltam</small><b id="ritLeft">0</b></div>
+        <div><small>Saldo</small><b id="ritSaldo">0min</b></div>
+        <div><small>Término</small><b id="ritFore">-</b></div>
+      </div>
+      <div class="rit-acts">
+        <button class="btn primary" type="button" data-rit="ok" title="Respondi (espaço)">Respondi</button>
+        <button class="btn" type="button" data-rit="mais" title="Chegou mais uma">+1</button>
+        <button class="round ghost" type="button" data-rit="desfazer" title="Desfazer" aria-label="Desfazer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+        <button class="round ghost${this.cfgAberta ? ' on' : ''}" type="button" data-rit="ajustes" title="Ajustar" aria-label="Ajustar" aria-expanded="${this.cfgAberta}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+      </div>
+      <div class="rit-cfg" id="ritCfg"${this.cfgAberta ? '' : ' hidden'}>
+        <label>Pendentes<span class="rit-step"><button class="round ghost" type="button" data-rit="menos" aria-label="Menos uma">−</button><input id="ritPend" type="number" min="0" inputmode="numeric" value="${s.pend}"><button class="round ghost" type="button" data-rit="mais" aria-label="Mais uma">+</button></span></label>
+        <label>Encerrar<input type="time" data-rit-cfg="fim" value="${s.fim}"></label>
+        <label>Almoço<input type="time" data-rit-cfg="ai" value="${s.ai}"></label>
+        <label>até<input type="time" data-rit-cfg="af" value="${s.af}"></label>
+        <button class="link" type="button" data-rit="zerar">Zerar dia</button>
+      </div>
+      <div class="rit-bar"><i id="ritProg"></i></div>
+    </section>`;
+  },
+  preencher() {
+    const s = this.S;
+    $$('[data-rit-cfg]').forEach(i => { i.value = s[i.dataset.ritCfg] || ''; });
+  },
+  // Quando a fila estava vazia (ou ainda não respondeu nenhuma e acertou o número), o relógio começa agora.
+  definirPend(n, acerto) {
+    const s = this.S;
+    n = Math.max(0, n | 0);
+    if ((!s.pend && n > 0) || (acerto && !s.feitas)) { s.marca = Date.now(); if (!s.feitas) s.inicio = s.marca; }
+    s.pend = n;
+  },
+  acao(a) {
+    const s = this.S, agora = Date.now();
+    if (a === 'ajustes') {
+      this.cfgAberta = !this.cfgAberta;
+      $('#ritCfg').hidden = !this.cfgAberta;
+      const b = $('[data-rit="ajustes"]'); b.classList.toggle('on', this.cfgAberta); b.setAttribute('aria-expanded', this.cfgAberta);
+      if (this.cfgAberta) $('#ritPend').focus();
+      return;
+    }
+    if (a === 'ok') {
+      if (!s.pend) return;
+      this.snap();
+      s.saldo += this.alvo() - this.util(s.marca, agora);
+      s.feitas++; s.pend--; s.marca = agora;
+    } else if (a === 'mais') { this.snap(); this.definirPend(s.pend + 1); }
+    else if (a === 'menos') { if (!s.pend) return; this.snap(); this.definirPend(s.pend - 1); }
+    else if (a === 'desfazer') { if (!this.hist.length) return; this.S = JSON.parse(this.hist.pop()); this.preencher(); }
+    else if (a === 'zerar') { this.snap(); const p = s.pend; this.S = this.novoDia(); this.S.pend = p; this.preencher(); }
+    this.salvar();
+    this.tick();
+  },
+  tick() {
+    if (!$('#rit') || !this.S) return;
+    if (this.S.dia !== today()) { this.carregar(); this.preencher(); }
+    const s = this.S, agora = Date.now(), fim = this.hora(s.fim) ?? agora, w = this.almoco();
+    const resta = this.alvo() - this.util(s.marca, agora), sobra = this.util(agora, fim);
+    $('#ritSt').textContent = !s.pend ? 'Tudo respondido' : agora >= fim ? 'Expediente encerrado'
+      : w && agora >= w[0] && agora < w[1] ? `Almoço até ${s.af}` : 'Esta mensagem';
+    const cd = $('#ritCd');
+    cd.textContent = s.pend ? this.relogio(resta) : '0:00';
+    cd.classList.toggle('over', s.pend > 0 && resta < 0);
+    $('#ritAvg').textContent = s.pend && sobra > 0 ? this.dur(sobra / s.pend) : '-';
+    $('#ritLeft').textContent = s.pend;
+    const bal = s.saldo + (s.pend && resta < 0 ? resta : 0), sb = $('#ritSaldo');
+    sb.textContent = Math.abs(bal) < 1000 ? '0min' : (bal > 0 ? '+' : '−') + this.dur(bal);
+    sb.className = Math.abs(bal) < 1000 ? '' : bal > 0 ? 'pos' : 'neg';
+    const fb = $('#ritFore');
+    if (!s.pend) { fb.textContent = s.feitas ? 'Feito' : '-'; fb.className = s.feitas ? 'pos' : ''; }
+    else if (s.feitas >= 3) {
+      const f = this.somar(agora, this.util(s.inicio, agora) / s.feitas * s.pend);
+      fb.textContent = hhmm(new Date(f)); fb.className = f > fim ? 'neg' : 'pos';
+    } else { fb.textContent = '-'; fb.className = ''; }
+    const tot = s.feitas + s.pend;
+    $('#ritProg').style.width = (tot ? s.feitas / tot * 100 : 0) + '%';
+    $('[data-rit="ok"]').disabled = !s.pend;
+    $('[data-rit="desfazer"]').disabled = !this.hist.length;
+    const inp = $('#ritPend');
+    if (inp && document.activeElement !== inp) inp.value = s.pend;
+  },
+};
+
 $('#main').addEventListener('input', e => {
   if (e.target.id === 'atNomeCli') { AT.nome = e.target.value; AT.previas(); }
 });
 $('#main').addEventListener('change', e => {
   if (e.target.id === 'atTrat') { AT.pref.trat = e.target.value; AT.salvarPref(); AT.previas(); }
+  if (e.target.id === 'ritPend') { RIT.snap(); RIT.definirPend(parseInt(e.target.value, 10) || 0, true); RIT.salvar(); RIT.tick(); }
+  const cfg = e.target.dataset?.ritCfg;
+  if (cfg) {
+    if (cfg === 'fim' && !e.target.value) { e.target.value = RIT.S.fim; return; }
+    RIT.snap(); RIT.S[cfg] = e.target.value; RIT.salvar(); RIT.tick();
+  }
 });
 $('#main').addEventListener('click', e => {
   if (!$('#atRoot')) return;
   const t = e.target;
+  const rit = t.closest('[data-rit]');
+  if (rit) { RIT.acao(rit.dataset.rit); return; }
   const per = t.closest('[data-per]');
   if (per) { AT.pref.auto = false; AT.pref.periodo = per.dataset.per; AT.salvarPref(); AT.marcarPeriodo(); return; }
   if (t.closest('#atAuto')) { AT.pref.auto = !AT.auto; AT.salvarPref(); AT.marcarPeriodo(); return; }
@@ -3044,6 +3219,7 @@ document.addEventListener('keydown', e => {
       if (el) AT.copiar(el);
       return;
     }
+    if (e.key === ' ' && !e.target.closest?.('button, [role=button], a')) { e.preventDefault(); RIT.acao('ok'); return; }
     if (e.key === 'Escape') { AT.nome = ''; const n = $('#atNomeCli'); if (n) n.value = ''; AT.previas(); }
     return;
   }
