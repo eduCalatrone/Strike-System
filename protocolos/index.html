@@ -2835,7 +2835,8 @@ const RIT = {
   },
   // Sobra da mensagem anterior vai inteira para a próxima (x + o que sobrou); as outras continuam com a média.
   // Ex.: 60 min para 10 = 6 min cada; respondeu em 1,5 min, a próxima fica com 6 + 4,5 = 10,5 min.
-  bonus() { const s = this.S; return Math.max(0, Math.min(s.extra || 0, this.util(s.marca, this.hora(s.fim)))); },
+  // O saldo positivo inteiro vai para a mensagem atual (tempo dela = x + saldo) e é gasto primeiro.
+  bonus() { const s = this.S; return Math.max(0, Math.min(s.saldo || 0, this.util(s.marca, this.hora(s.fim)))); },
   alvo() {
     const s = this.S;
     if (!s.pend) return 0;
