@@ -355,7 +355,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 .rit-cd span, .rit-num small, .rit-cfg label { font-size: 13px; font-weight: 600; color: var(--muted); }
 .rit-cd b { font: 800 clamp(96px, 15vw, 176px)/.82 var(--cond); letter-spacing: .005em; font-variant-numeric: tabular-nums; white-space: nowrap; transition: color .2s; }
 .rit-cd b.over { color: var(--danger); }
-.rit-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rit-acts { display: grid; grid-template-columns: 1fr 1fr 52px; gap: 8px; }
+.rit-acts .btn.icone { padding: 0; }
+.rit-acts .btn.icone svg { width: 22px; height: 22px; }
 .rit-acts .btn { min-height: 52px; }
 .rit-acts .btn.primary { grid-column: 1 / -1; min-height: 76px; font-size: 22px; }
 .rit-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--line); }
@@ -366,14 +368,16 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 .rit-num b { display: block; font: 700 32px/1.1 var(--cond); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rit-num b.pos { color: var(--ok); }
 .rit-num b.neg { color: var(--danger); }
-.rit-cfg { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin-top: 12px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.rit-cfg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; padding: 4px 20px 18px; }
+.rit-cfg .inteira { grid-column: 1 / -1; }
+.rit-cfg .rit-hora { width: 100%; }
 .rit-cfg label { display: grid; gap: 4px; }
 .rit-cfg input { height: 42px; border: 1px solid var(--line-2); background: var(--field); border-radius: 10px; padding: 0 10px; color: var(--ink); font-size: 16px; }
 .rit-cfg input[type=number] { width: 72px; text-align: center; -moz-appearance: textfield; }
 .rit-cfg input::-webkit-inner-spin-button { -webkit-appearance: none; }
 .rit-step { display: flex; gap: 6px; }
 .rit-step .round { width: 42px; height: 42px; border-radius: 10px; font: 700 18px/1 var(--body); color: var(--ink); }
-.rit-cfg .link { margin-left: auto; align-self: center; color: var(--muted); }
+.rit-cfg .link { justify-self: start; color: var(--muted); }
 .rit-hora { height: 42px; min-width: 88px; padding: 0 12px; border: 1px solid var(--line-2); background: var(--field); border-radius: 10px; color: var(--ink); font: 700 22px/1 var(--cond); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
 .rit-hora:hover { border-color: var(--ink-2); }
 .rit-hora.vazio { color: var(--faint); }
@@ -398,7 +402,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 @media (max-width: 600px) {
   .rit-cd b { font-size: 104px; }
   .rit-num b { font-size: 27px; }
-  .rit-cfg .link { margin-left: 0; }
 }
 .at-cols { display: grid; gap: 22px; margin-top: 8px; }
 @media (min-width: 1080px) { .at-cols { grid-template-columns: minmax(0, 1fr) 400px; align-items: start; } }
@@ -806,6 +809,25 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
       <button class="btn" type="button" data-act="close">Cancelar</button>
       <button class="btn primary" type="button" id="saveAll">Salvar</button>
     </footer>
+  </div>
+</div>
+
+<!-- Ajustes do Ritmo -->
+<div id="ritAjustes" class="sheet-wrap" hidden>
+  <div class="sheet narrow relogio" role="dialog" aria-modal="true" aria-labelledby="ritAjTit">
+    <header>
+      <h2 id="ritAjTit">Ajustes</h2>
+      <button class="round ghost small" type="button" data-rit="fecharAjustes" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div class="rit-cfg">
+      <label class="inteira">Pendentes<span class="rit-step"><button class="round ghost" type="button" data-rit="menos" aria-label="Menos uma">−</button><input id="ritPend" type="number" min="0" inputmode="numeric"><button class="round ghost" type="button" data-rit="mais" aria-label="Mais uma">+</button></span></label>
+      <label>Início<button class="rit-hora" type="button" data-rit-hora="ini"></button></label>
+      <label>Encerrar<button class="rit-hora" type="button" data-rit-hora="fim"></button></label>
+      <label>Almoço<button class="rit-hora" type="button" data-rit-hora="ai"></button></label>
+      <label>até<button class="rit-hora" type="button" data-rit-hora="af"></button></label>
+      <button class="link inteira" type="button" data-rit="zerar">Zerar dia</button>
+    </div>
+    <footer><span class="note"></span><button class="btn primary" type="button" data-rit="fecharAjustes">OK</button></footer>
   </div>
 </div>
 
@@ -1628,7 +1650,7 @@ async function guard(fn) {
     if (e?.name === 'NotFoundError' && S.root) { try { await rescan(); } catch {} }
   }
 }
-const MODAIS = ['#viewer', '#sheet', '#dialog', '#qview', '#solo', '#atModal', '#relogio'];
+const MODAIS = ['#viewer', '#sheet', '#dialog', '#qview', '#solo', '#atModal', '#relogio', '#ritAjustes'];
 const syncModal = () => document.body.classList.toggle('modal-open', MODAIS.some(m => !$(m).hidden));
 
 function ask(title, text, buttons) {
@@ -2805,7 +2827,7 @@ const RIT = {
   S: null, hist: [],
   novoDia() {
     const sab = new Date().getDay() === 6, agora = Date.now();
-    return { dia: today(), pend: 0, feitas: 0, extra: 0, ini: '08:00', fim: sab ? '13:00' : '18:00', ai: sab ? '' : '12:00', af: sab ? '' : '14:00', marca: agora, inicio: agora, saldo: 0 };
+    return { dia: today(), pend: 0, feitas: 0, extra: 0, ult: [], ini: '08:00', fim: sab ? '13:00' : '18:00', ai: sab ? '' : '12:00', af: sab ? '' : '14:00', marca: agora, inicio: agora, saldo: 0 };
   },
   carregar() {
     let s = null;
@@ -2860,6 +2882,7 @@ const RIT = {
         <button class="btn primary" type="button" data-rit="ok" title="Respondi (espaço)">Respondi</button>
         <button class="btn" type="button" data-rit="mais" title="Chegou mais uma (+)">+1</button>
         <button class="btn" type="button" data-rit="desfazer">Desfazer</button>
+        <button class="btn icone" type="button" data-rit="ajustes" title="Ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
       </div>
       <div class="rit-bar"><i id="ritProg"></i></div>
     </section>
@@ -2869,14 +2892,7 @@ const RIT = {
       <div class="rit-num"><small>Saldo</small><b id="ritSaldo">0min</b></div>
       <div class="rit-num"><small>Término</small><b id="ritFore">-</b></div>
     </div>
-    <div class="rit-cfg">
-      <label>Pendentes<span class="rit-step"><button class="round ghost" type="button" data-rit="menos" aria-label="Menos uma">−</button><input id="ritPend" type="number" min="0" inputmode="numeric" value="${s.pend}"><button class="round ghost" type="button" data-rit="mais" aria-label="Mais uma">+</button></span></label>
-      <label>Início<button class="rit-hora${s.ini ? '' : ' vazio'}" type="button" data-rit-hora="ini">${s.ini || '--:--'}</button></label>
-      <label>Encerrar<button class="rit-hora${s.fim ? '' : ' vazio'}" type="button" data-rit-hora="fim">${s.fim || '--:--'}</button></label>
-      <label>Almoço<button class="rit-hora${s.ai ? '' : ' vazio'}" type="button" data-rit-hora="ai">${s.ai || '--:--'}</button></label>
-      <label>até<button class="rit-hora${s.af ? '' : ' vazio'}" type="button" data-rit-hora="af">${s.af || '--:--'}</button></label>
-      <button class="link" type="button" data-rit="zerar">Zerar dia</button>
-    </div>`;
+`;
   },
   preencher() {
     const s = this.S;
@@ -2906,12 +2922,19 @@ const RIT = {
   },
   acao(a) {
     const s = this.S, agora = Date.now();
+    if (a === 'ajustes') { this.preencher(); $('#ritPend').value = s.pend; $('#ritAjustes').hidden = false; syncModal(); return; }
+    if (a === 'fecharAjustes') {
+      const v = parseInt($('#ritPend').value, 10);
+      if (!isNaN(v) && v !== s.pend) { this.snap(); this.definirPend(v, true); this.salvar(); }
+      $('#ritAjustes').hidden = true; syncModal(); this.tick(); return;
+    }
     if (a === 'ok') {
       if (!s.pend) return;
       this.snap();
       // Saldo conta só contra o tempo normal (x); a sobra que veio da anterior já estava no saldo.
       const usado = this.util(s.marca, agora), alvo = this.alvo(), sobra = alvo - usado;
       s.saldo += alvo - this.bonus() - usado;
+      s.ult = [...(s.ult || []), usado].slice(-5);
       s.feitas++; s.pend--; s.marca = agora;
       s.extra = s.pend ? Math.max(0, sobra) : 0;
     } else if (a === 'mais') { this.snap(); this.definirPend(s.pend + 1); }
@@ -2943,8 +2966,9 @@ const RIT = {
     sb.className = Math.abs(bal) < 1000 ? '' : bal > 0 ? 'pos' : 'neg';
     const fb = $('#ritFore');
     if (!s.pend) { fb.textContent = s.feitas ? 'Feito' : '-'; fb.className = s.feitas ? 'pos' : ''; }
-    else if (s.feitas >= 3) {
-      const f = this.somar(agora, this.util(s.inicio, agora) / s.feitas * s.pend);
+    else if ((s.ult || []).length >= 3) {
+      // Ritmo das últimas 5 respostas (o começo lento do dia não pesa).
+      const f = this.somar(agora, s.ult.reduce((a, b) => a + b, 0) / s.ult.length * s.pend);
       fb.textContent = hhmm(new Date(f)); fb.className = f > fim ? 'neg' : 'pos';
     } else { fb.textContent = '-'; fb.className = ''; }
     const tot = s.feitas + s.pend;
@@ -3019,17 +3043,20 @@ $('#relogio').addEventListener('click', e => {
   if (b.dataset.rl === 'limpar') RL.limpar();
 });
 
+$('#ritAjustes').addEventListener('click', e => {
+  if (e.target.id === 'ritAjustes') { RIT.acao('fecharAjustes'); return; }
+  const hora = e.target.closest('[data-rit-hora]');
+  if (hora) { RL.abrir(hora.dataset.ritHora); return; }
+  const b = e.target.closest('[data-rit]');
+  if (b) RIT.acao(b.dataset.rit);
+});
+$('#ritPend').addEventListener('change', e => { RIT.snap(); RIT.definirPend(parseInt(e.target.value, 10) || 0, true); RIT.salvar(); RIT.tick(); });
+
 $('#main').addEventListener('input', e => {
   if (e.target.id === 'atNomeCli') { AT.nome = e.target.value; AT.previas(); }
 });
 $('#main').addEventListener('change', e => {
   if (e.target.id === 'atTrat') { AT.pref.trat = e.target.value; AT.salvarPref(); AT.previas(); }
-  if (e.target.id === 'ritPend') { RIT.snap(); RIT.definirPend(parseInt(e.target.value, 10) || 0, true); RIT.salvar(); RIT.tick(); }
-  const cfg = e.target.dataset?.ritCfg;
-  if (cfg) {
-    if (cfg === 'fim' && !e.target.value) { e.target.value = RIT.S.fim; return; }
-    RIT.snap(); RIT.S[cfg] = e.target.value; RIT.salvar(); RIT.tick();
-  }
 });
 $('#main').addEventListener('click', e => {
   const hora = e.target.closest('[data-rit-hora]');
@@ -3349,6 +3376,10 @@ document.addEventListener('keydown', e => {
   if (!$('#relogio').hidden) {
     if (e.key === 'Escape') RL.fechar();
     if (e.key === 'Enter') { e.preventDefault(); RL.ok(); }
+    return;
+  }
+  if (!$('#ritAjustes').hidden) {
+    if (e.key === 'Escape' || (e.key === 'Enter' && !typing(e))) { e.preventDefault(); RIT.acao('fecharAjustes'); }
     return;
   }
   if ($('.menu')) { if (e.key === 'Escape') fecharMenu(); return; }
