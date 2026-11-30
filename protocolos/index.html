@@ -355,7 +355,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 .rit-cd span, .rit-num small, .rit-cfg label { font-size: 13px; font-weight: 600; color: var(--muted); }
 .rit-cd b { font: 800 clamp(96px, 15vw, 176px)/.82 var(--cond); letter-spacing: .005em; font-variant-numeric: tabular-nums; white-space: nowrap; transition: color .2s; }
 .rit-cd b.over { color: var(--danger); }
-.rit-acts { display: grid; grid-template-columns: 1fr 1fr 52px; gap: 8px; }
+.rit-cd b.pausa { color: var(--faint); }
+.rit-acts { display: grid; grid-template-columns: 1fr 1fr 1fr 52px; gap: 8px; }
 .rit-acts .btn.icone { padding: 0; }
 .rit-acts .btn.icone svg { width: 22px; height: 22px; }
 .rit-acts .btn { min-height: 52px; }
@@ -2827,32 +2828,57 @@ const RIT = {
   S: null, hist: [],
   novoDia() {
     const sab = new Date().getDay() === 6, agora = Date.now();
-    return { dia: today(), pend: 0, feitas: 0, extra: 0, ult: [], ini: '08:00', fim: sab ? '13:00' : '18:00', ai: sab ? '' : '12:00', af: sab ? '' : '14:00', marca: agora, inicio: agora, saldo: 0 };
+    return { dia: today(), pend: 0, feitas: 0, extra: 0, ult: [], pausas: [], pausaDe: null, ini: '08:00', fim: sab ? '13:00' : '18:00', ai: sab ? '' : '12:00', af: sab ? '' : '14:00', marca: agora, inicio: agora, saldo: 0 };
   },
   carregar() {
     let s = null;
     try { s = JSON.parse(localStorage.getItem(this.KEY)); } catch {}
     if (!s || typeof s !== 'object' || s.dia !== today()) { const p = s?.pend || 0; s = this.novoDia(); s.pend = p; this.hist = []; }
     if (s.ini === undefined) s.ini = '08:00';
+    if (!Array.isArray(s.pausas)) s.pausas = [];
+    if (s.pausaDe === undefined) s.pausaDe = null;
     this.S = s;
   },
   salvar() { try { localStorage.setItem(this.KEY, JSON.stringify(this.S)); } catch {} },
   snap() { this.hist.push(JSON.stringify(this.S)); if (this.hist.length > 60) this.hist.shift(); },
   hora(h) { if (!h) return null; const [a, b] = h.split(':').map(Number); const d = new Date(); d.setHours(a, b, 0, 0); return d.getTime(); },
-  almoco() { const a = this.hora(this.S.ai), b = this.hora(this.S.af); return a != null && b != null && b > a ? [a, b] : null; },
-  // Antes do início do expediente não conta.
+  almocoConfig() { const a = this.hora(this.S.ai), b = this.hora(this.S.af); return a != null && b != null && b > a ? [a, b] : null; },
+  // Saídas do botão Saí/Voltei (a que está aberta vai até agora).
+  saidas() {
+    const s = this.S, l = (s.pausas || []).map(p => [p[0], p[1]]);
+    if (s.pausaDe) l.push([s.pausaDe, Math.max(s.pausaDe, Date.now())]);
+    return l;
+  },
+  // Almoço configurado, a não ser que já tenha saído para almoçar: uma saída de 30 min ou mais
+  // perto do horário do almoço (de 1 h antes do começo até o fim) toma o lugar dele.
+  almoco() {
+    const w = this.almocoConfig();
+    if (!w) return null;
+    const tomou = this.saidas().some(p => p[1] - p[0] >= 30 * 60000 && p[1] > w[0] - 3600000 && p[0] < w[1]);
+    return tomou ? null : w;
+  },
+  // Intervalos que não contam (almoço e saídas), juntos e em ordem.
+  fora() {
+    const w = this.almoco(), l = [...this.saidas(), ...(w ? [w] : [])].sort((a, b) => a[0] - b[0]), out = [];
+    for (const p of l) { const u = out[out.length - 1]; if (u && p[0] <= u[1]) u[1] = Math.max(u[1], p[1]); else out.push([p[0], p[1]]); }
+    return out;
+  },
+  // Antes do início do expediente, no almoço e fora (Saí/Voltei) não conta.
   util(a, b) {
     const i = this.hora(this.S.ini);
     if (i != null) a = Math.max(a, i);
     if (b <= a) return 0;
-    const w = this.almoco();
-    return b - a - (w ? Math.max(0, Math.min(b, w[1]) - Math.max(a, w[0])) : 0);
+    let t = b - a;
+    for (const [x, y] of this.fora()) t -= Math.max(0, Math.min(b, y) - Math.max(a, x));
+    return Math.max(0, t);
   },
   somar(t, ms) {
     const i = this.hora(this.S.ini);
     if (i != null && t < i) t = i;
-    const w = this.almoco();
-    if (w) { if (t >= w[0] && t < w[1]) t = w[1]; else if (t < w[0] && t + ms > w[0]) { ms -= w[0] - t; t = w[1]; } }
+    for (const [x, y] of this.fora()) {
+      if (t >= x && t < y) t = y;
+      else if (t < x && t + ms > x) { ms -= x - t; t = y; }
+    }
     return t + ms;
   },
   // Sobra da mensagem anterior vai inteira para a próxima (x + o que sobrou); as outras continuam com a média.
@@ -2892,6 +2918,7 @@ const RIT = {
         <button class="btn primary" type="button" data-rit="ok" title="Respondi (espaço)">Respondi</button>
         <button class="btn" type="button" data-rit="mais" title="Chegou mais uma (+)">+1</button>
         <button class="btn" type="button" data-rit="desfazer">Desfazer</button>
+        <button class="btn" type="button" data-rit="sai" title="Saí / Voltei">Saí</button>
         <button class="btn icone" type="button" data-rit="ajustes" title="Ajustes" aria-label="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
       </div>
       <div class="rit-bar"><i id="ritProg"></i></div>
@@ -2938,7 +2965,11 @@ const RIT = {
       if (!isNaN(v) && v !== s.pend) { this.snap(); this.definirPend(v, true); this.salvar(); }
       $('#ritAjustes').hidden = true; syncModal(); this.tick(); return;
     }
-    if (a === 'ok') {
+    if (a === 'ok' && s.pausaDe) a = 'voltei';
+    if (a === 'sai') { if (s.pausaDe) a = 'voltei'; else { this.snap(); s.pausaDe = agora; } }
+    if (a === 'voltei') { if (!s.pausaDe) return; this.snap(); s.pausas.push([s.pausaDe, agora]); s.pausaDe = null; }
+    else if (a === 'sai') {}
+    else if (a === 'ok') {
       if (!s.pend) return;
       this.snap();
       // Saldo conta só contra o tempo normal (x); a sobra que veio da anterior já estava no saldo.
@@ -2960,12 +2991,13 @@ const RIT = {
     const s = this.S, agora = Date.now(), fim = this.hora(s.fim) ?? agora, w = this.almoco();
     const resta = this.alvo() - this.util(s.marca, agora), sobra = this.util(agora, fim);
     const ini = this.hora(s.ini);
-    $('#ritSt').textContent = !s.pend ? 'Tudo respondido' : agora >= fim ? 'Expediente encerrado'
+    $('#ritSt').textContent = s.pausaDe ? `Fora desde ${hhmm(new Date(s.pausaDe))}` : !s.pend ? 'Tudo respondido' : agora >= fim ? 'Expediente encerrado'
       : ini != null && agora < ini ? `Começa às ${s.ini}`
       : w && agora >= w[0] && agora < w[1] ? `Almoço até ${s.af}` : this.rotulo(agora);
     const cd = $('#ritCd');
     cd.textContent = s.pend ? this.relogio(resta) : '0:00';
-    cd.classList.toggle('over', s.pend > 0 && resta < 0);
+    cd.classList.toggle('over', s.pend > 0 && resta < 0 && !s.pausaDe);
+    cd.classList.toggle('pausa', !!s.pausaDe);
     $('#ritAvg').textContent = s.pend && sobra > 0 ? this.dur(sobra / s.pend) : '-';
     $('#ritLeft').textContent = s.pend;
     // Ao vivo, gasta primeiro o saldo (a sobra que veio da anterior) e depois o tempo normal da mensagem;
@@ -2987,7 +3019,10 @@ const RIT = {
     }
     const tot = s.feitas + s.pend;
     $('#ritProg').style.width = (tot ? s.feitas / tot * 100 : 0) + '%';
-    $('[data-rit="ok"]').disabled = !s.pend;
+    const bOk = $('[data-rit="ok"]'), bSai = $('[data-rit="sai"]');
+    bOk.textContent = s.pausaDe ? 'Voltei' : 'Respondi';
+    bOk.disabled = !s.pend && !s.pausaDe;
+    bSai.textContent = s.pausaDe ? 'Voltei' : 'Saí';
     $('[data-rit="desfazer"]').disabled = !this.hist.length;
     const inp = $('#ritPend');
     if (inp && document.activeElement !== inp) inp.value = s.pend;
