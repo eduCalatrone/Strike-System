@@ -374,6 +374,23 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 .rit-step { display: flex; gap: 6px; }
 .rit-step .round { width: 42px; height: 42px; border-radius: 10px; font: 700 18px/1 var(--body); color: var(--ink); }
 .rit-cfg .link { margin-left: auto; align-self: center; color: var(--muted); }
+.rit-hora { height: 42px; min-width: 88px; padding: 0 12px; border: 1px solid var(--line-2); background: var(--field); border-radius: 10px; color: var(--ink); font: 700 22px/1 var(--cond); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.rit-hora:hover { border-color: var(--ink-2); }
+.rit-hora.vazio { color: var(--faint); }
+/* Relógio para escolher o horário (Ritmo) */
+.sheet.narrow.relogio { max-width: 360px; }
+.rl-corpo { padding: 0 20px 18px; }
+.rl-vis { display: flex; justify-content: center; align-items: center; gap: 2px; margin: 0 0 16px; font: 800 64px/1 var(--cond); font-variant-numeric: tabular-nums; }
+.rl-vis button { border: 0; background: transparent; color: var(--faint); font: inherit; padding: 4px 10px; border-radius: 14px; }
+.rl-vis button.on { color: var(--ink); background: var(--sel); }
+.rl-vis span { color: var(--faint); }
+.rl-dial { position: relative; width: min(272px, 100%); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--line); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.rl-mao { position: absolute; left: 50%; bottom: 50%; width: 2px; background: var(--ink); transform-origin: 50% 100%; pointer-events: none; transition: transform .15s var(--suave), height .15s var(--suave); }
+.rl-centro { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--ink); pointer-events: none; }
+.rl-n { position: absolute; width: 38px; height: 38px; margin: -19px 0 0 -19px; display: grid; place-items: center; border-radius: 50%; font: 600 15px var(--body); color: var(--ink); pointer-events: none; font-variant-numeric: tabular-nums; }
+.rl-n.in { width: 32px; height: 32px; margin: -16px 0 0 -16px; font-size: 12.5px; color: var(--muted); }
+.rl-n.on { background: var(--ink); color: var(--bg); }
+.sheet.relogio footer .gap { flex: 1; }
 @media (max-width: 760px) {
   .rit-hero { grid-template-columns: minmax(0, 1fr); padding: 18px 16px 24px; }
   .rit-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -689,7 +706,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
         <button class="round" id="btnFolder" type="button" title="Trocar pasta" aria-label="Trocar pasta">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>
         </button>
-        <button class="round" id="btnRefresh" type="button" title="Atualizar lista" aria-label="Atualizar lista">
+        <button class="round" id="btnRefresh" type="button" title="Recarregar" aria-label="Recarregar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>
         </button>
       </div>
@@ -788,6 +805,26 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
       <span class="note" id="sheetNote"></span>
       <button class="btn" type="button" data-act="close">Cancelar</button>
       <button class="btn primary" type="button" id="saveAll">Salvar</button>
+    </footer>
+  </div>
+</div>
+
+<!-- Relógio para escolher horário (Ritmo) -->
+<div id="relogio" class="sheet-wrap" hidden>
+  <div class="sheet narrow relogio" role="dialog" aria-modal="true" aria-labelledby="rlTit">
+    <header>
+      <h2 id="rlTit">Horário</h2>
+      <button class="round ghost small" type="button" data-rl="cancelar" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div class="rl-corpo">
+      <div class="rl-vis"><button type="button" id="rlH" data-rl-modo="h">08</button><span>:</span><button type="button" id="rlM" data-rl-modo="m">00</button></div>
+      <div class="rl-dial" id="rlDial"><div class="rl-mao" id="rlMao"></div><div id="rlNums"></div><div class="rl-centro"></div></div>
+    </div>
+    <footer>
+      <button class="btn plain" type="button" data-rl="limpar" id="rlLimpar">Sem almoço</button>
+      <span class="gap"></span>
+      <button class="btn" type="button" data-rl="cancelar">Cancelar</button>
+      <button class="btn primary" type="button" data-rl="ok">OK</button>
     </footer>
   </div>
 </div>
@@ -1591,7 +1628,7 @@ async function guard(fn) {
     if (e?.name === 'NotFoundError' && S.root) { try { await rescan(); } catch {} }
   }
 }
-const MODAIS = ['#viewer', '#sheet', '#dialog', '#qview', '#solo', '#atModal'];
+const MODAIS = ['#viewer', '#sheet', '#dialog', '#qview', '#solo', '#atModal', '#relogio'];
 const syncModal = () => document.body.classList.toggle('modal-open', MODAIS.some(m => !$(m).hidden));
 
 function ask(title, text, buttons) {
@@ -1657,6 +1694,12 @@ async function start() {
   seenLoose = null;
   LOG.loaded = false;
   hideAlert();
+  // Voltando do botão Recarregar: abre na mesma aba.
+  try {
+    const aba = sessionStorage.getItem('protocolos:aba');
+    sessionStorage.removeItem('protocolos:aba');
+    if (['timeline', 'clients', 'mensagens', 'ritmo', 'historico'].includes(aba)) S.view = aba;
+  } catch {}
   await scan();
   render();
   window.scrollTo(0, 0);
@@ -2827,16 +2870,31 @@ const RIT = {
     </div>
     <div class="rit-cfg">
       <label>Pendentes<span class="rit-step"><button class="round ghost" type="button" data-rit="menos" aria-label="Menos uma">−</button><input id="ritPend" type="number" min="0" inputmode="numeric" value="${s.pend}"><button class="round ghost" type="button" data-rit="mais" aria-label="Mais uma">+</button></span></label>
-      <label>Início<input type="time" data-rit-cfg="ini" value="${s.ini || ''}"></label>
-      <label>Encerrar<input type="time" data-rit-cfg="fim" value="${s.fim}"></label>
-      <label>Almoço<input type="time" data-rit-cfg="ai" value="${s.ai}"></label>
-      <label>até<input type="time" data-rit-cfg="af" value="${s.af}"></label>
+      <label>Início<button class="rit-hora${s.ini ? '' : ' vazio'}" type="button" data-rit-hora="ini">${s.ini || '--:--'}</button></label>
+      <label>Encerrar<button class="rit-hora${s.fim ? '' : ' vazio'}" type="button" data-rit-hora="fim">${s.fim || '--:--'}</button></label>
+      <label>Almoço<button class="rit-hora${s.ai ? '' : ' vazio'}" type="button" data-rit-hora="ai">${s.ai || '--:--'}</button></label>
+      <label>até<button class="rit-hora${s.af ? '' : ' vazio'}" type="button" data-rit-hora="af">${s.af || '--:--'}</button></label>
       <button class="link" type="button" data-rit="zerar">Zerar dia</button>
     </div>`;
   },
   preencher() {
     const s = this.S;
-    $$('[data-rit-cfg]').forEach(i => { i.value = s[i.dataset.ritCfg] || ''; });
+    $$('[data-rit-hora]').forEach(b => { const v = s[b.dataset.ritHora]; b.textContent = v || '--:--'; b.classList.toggle('vazio', !v); });
+  },
+  definirHora(campo, v) {
+    const s = this.S;
+    this.snap();
+    if (campo === 'ai' || campo === 'af') {
+      if (!v) { s.ai = ''; s.af = ''; }
+      else {
+        s[campo] = v;
+        // Almoço sem a outra ponta: completa com 2 h.
+        const mais = (h, n) => { const [a, b] = h.split(':').map(Number), t = (a * 60 + b + n + 1440) % 1440; return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; };
+        if (campo === 'ai' && !s.af) s.af = mais(v, 120);
+        if (campo === 'af' && !s.ai) s.ai = mais(v, -120);
+      }
+    } else if (v) s[campo] = v;
+    this.salvar(); this.preencher(); this.tick();
   },
   // Quando a fila estava vazia (ou ainda não respondeu nenhuma e acertou o número), o relógio começa agora.
   definirPend(n, acerto) {
@@ -2893,6 +2951,69 @@ const RIT = {
   },
 };
 
+/* Relógio de escolher horário: ponteiro de horas (fora 1 a 12, dentro 13 a 00) e depois de minutos (de 5 em 5). */
+const RL = {
+  campo: null, h: 8, m: 0, modo: 'h', arrastando: false,
+  NOMES: { ini: 'Início', fim: 'Encerrar', ai: 'Almoço', af: 'Fim do almoço' },
+  PADRAO: { ini: '08:00', fim: '18:00', ai: '12:00', af: '14:00' },
+  abrir(campo) {
+    this.campo = campo;
+    [this.h, this.m] = (RIT.S[campo] || this.PADRAO[campo]).split(':').map(Number);
+    $('#rlTit').textContent = this.NOMES[campo];
+    $('#rlLimpar').hidden = !(campo === 'ai' || campo === 'af') || !RIT.S.ai;
+    this.modo = 'h';
+    this.desenhar();
+    $('#relogio').hidden = false; syncModal();
+  },
+  fechar() { $('#relogio').hidden = true; syncModal(); this.campo = null; this.arrastando = false; },
+  ok() { const c = this.campo; this.fechar(); if (c) RIT.definirHora(c, `${pad(this.h)}:${pad(this.m)}`); },
+  limpar() { const c = this.campo; this.fechar(); if (c) RIT.definirHora(c, ''); },
+  desenhar() {
+    $('#rlH').textContent = pad(this.h); $('#rlM').textContent = pad(this.m);
+    $('#rlH').classList.toggle('on', this.modo === 'h'); $('#rlM').classList.toggle('on', this.modo === 'm');
+    const nums = [];
+    if (this.modo === 'h') for (let i = 0; i < 12; i++) { nums.push({ v: i || 12, a: i * 30, r: 41 }); nums.push({ v: i ? i + 12 : 0, a: i * 30, r: 27, in: true }); }
+    else for (let i = 0; i < 12; i++) nums.push({ v: i * 5, a: i * 30, r: 41 });
+    const sel = this.modo === 'h' ? this.h : this.m;
+    $('#rlNums').innerHTML = nums.map(n => {
+      const rad = n.a * Math.PI / 180, x = 50 + n.r * Math.sin(rad), y = 50 - n.r * Math.cos(rad);
+      const txt = this.modo === 'm' || n.v === 0 ? pad(n.v) : n.v;
+      return `<span class="rl-n${n.in ? ' in' : ''}${n.v === sel ? ' on' : ''}" style="left:${x}%;top:${y}%">${txt}</span>`;
+    }).join('');
+    const dentro = this.modo === 'h' && (this.h === 0 || this.h > 12);
+    const ang = this.modo === 'h' ? (this.h % 12) * 30 : this.m * 6;
+    const mao = $('#rlMao');
+    mao.style.height = (dentro ? 27 : 41) + '%';
+    mao.style.transform = `translateX(-50%) rotate(${ang}deg)`;
+  },
+  apontar(e, soltou) {
+    const r = $('#rlDial').getBoundingClientRect();
+    const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    let ang = Math.atan2(dx, -dy) * 180 / Math.PI; if (ang < 0) ang += 360;
+    const dist = Math.hypot(dx, dy) / (r.width / 2) * 50;
+    if (this.modo === 'h') {
+      const i = Math.round(ang / 30) % 12;
+      this.h = dist < 34 ? (i ? i + 12 : 0) : (i || 12);
+    } else this.m = Math.round(ang / 30) % 12 * 5;
+    this.desenhar();
+    if (soltou && this.modo === 'h') { this.modo = 'm'; this.desenhar(); }
+  },
+};
+$('#rlDial').addEventListener('pointerdown', e => { RL.arrastando = true; $('#rlDial').setPointerCapture(e.pointerId); RL.apontar(e); });
+$('#rlDial').addEventListener('pointermove', e => { if (RL.arrastando) RL.apontar(e); });
+$('#rlDial').addEventListener('pointerup', e => { if (!RL.arrastando) return; RL.arrastando = false; RL.apontar(e, true); });
+$('#rlDial').addEventListener('pointercancel', () => { RL.arrastando = false; });
+$('#relogio').addEventListener('click', e => {
+  if (e.target.id === 'relogio') { RL.fechar(); return; }
+  const md = e.target.closest('[data-rl-modo]');
+  if (md) { RL.modo = md.dataset.rlModo; RL.desenhar(); return; }
+  const b = e.target.closest('[data-rl]');
+  if (!b) return;
+  if (b.dataset.rl === 'ok') RL.ok();
+  if (b.dataset.rl === 'cancelar') RL.fechar();
+  if (b.dataset.rl === 'limpar') RL.limpar();
+});
+
 $('#main').addEventListener('input', e => {
   if (e.target.id === 'atNomeCli') { AT.nome = e.target.value; AT.previas(); }
 });
@@ -2906,6 +3027,8 @@ $('#main').addEventListener('change', e => {
   }
 });
 $('#main').addEventListener('click', e => {
+  const hora = e.target.closest('[data-rit-hora]');
+  if (hora) { e.preventDefault(); RL.abrir(hora.dataset.ritHora); return; }
   const rit = e.target.closest('[data-rit]');
   if (rit) { RIT.acao(rit.dataset.rit); return; }
   if (!$('#atRoot')) return;
@@ -3129,10 +3252,12 @@ setInterval(() => CLIMA.buscar(), 15 * 60e3);
 
 /* ================= controles da tela ================= */
 $('#btnAdd').addEventListener('click', () => $('#file').click());
+// Recarrega a página inteira (pega a versão nova do site) e volta para a mesma aba.
 $('#btnRefresh').addEventListener('click', e => {
   const b = e.currentTarget;
   b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin');
-  guard(refresh);
+  try { sessionStorage.setItem('protocolos:aba', S.view); } catch {}
+  setTimeout(() => location.reload(), 150);
 });
 $('#btnFolder').addEventListener('click', () => guard(pickFolder));
 $('#back').addEventListener('click', () => { S.client = null; render(); window.scrollTo(0, 0); });
@@ -3216,6 +3341,11 @@ document.addEventListener('paste', e => {
 const typing = e => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
 document.addEventListener('keydown', e => {
   if (!$('#dialog').hidden) return;
+  if (!$('#relogio').hidden) {
+    if (e.key === 'Escape') RL.fechar();
+    if (e.key === 'Enter') { e.preventDefault(); RL.ok(); }
+    return;
+  }
   if ($('.menu')) { if (e.key === 'Escape') fecharMenu(); return; }
   if (!$('#solo').hidden) { if (e.key === 'Escape') fecharSolo(); return; }
   if (!$('#atModal').hidden) { if (e.key === 'Escape') AT.fecharModal(); return; }
