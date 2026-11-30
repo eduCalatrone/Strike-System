@@ -2762,24 +2762,30 @@ const RIT = {
   S: null, hist: [],
   novoDia() {
     const sab = new Date().getDay() === 6, agora = Date.now();
-    return { dia: today(), pend: 0, feitas: 0, extra: 0, fim: sab ? '13:00' : '18:00', ai: sab ? '' : '12:00', af: sab ? '' : '14:00', marca: agora, inicio: agora, saldo: 0 };
+    return { dia: today(), pend: 0, feitas: 0, extra: 0, ini: '08:00', fim: sab ? '13:00' : '18:00', ai: sab ? '' : '12:00', af: sab ? '' : '14:00', marca: agora, inicio: agora, saldo: 0 };
   },
   carregar() {
     let s = null;
     try { s = JSON.parse(localStorage.getItem(this.KEY)); } catch {}
     if (!s || typeof s !== 'object' || s.dia !== today()) { const p = s?.pend || 0; s = this.novoDia(); s.pend = p; this.hist = []; }
+    if (s.ini === undefined) s.ini = '08:00';
     this.S = s;
   },
   salvar() { try { localStorage.setItem(this.KEY, JSON.stringify(this.S)); } catch {} },
   snap() { this.hist.push(JSON.stringify(this.S)); if (this.hist.length > 60) this.hist.shift(); },
   hora(h) { if (!h) return null; const [a, b] = h.split(':').map(Number); const d = new Date(); d.setHours(a, b, 0, 0); return d.getTime(); },
   almoco() { const a = this.hora(this.S.ai), b = this.hora(this.S.af); return a != null && b != null && b > a ? [a, b] : null; },
+  // Antes do início do expediente não conta.
   util(a, b) {
+    const i = this.hora(this.S.ini);
+    if (i != null) a = Math.max(a, i);
     if (b <= a) return 0;
     const w = this.almoco();
     return b - a - (w ? Math.max(0, Math.min(b, w[1]) - Math.max(a, w[0])) : 0);
   },
   somar(t, ms) {
+    const i = this.hora(this.S.ini);
+    if (i != null && t < i) t = i;
     const w = this.almoco();
     if (w) { if (t >= w[0] && t < w[1]) t = w[1]; else if (t < w[0] && t + ms > w[0]) { ms -= w[0] - t; t = w[1]; } }
     return t + ms;
@@ -2821,6 +2827,7 @@ const RIT = {
     </div>
     <div class="rit-cfg">
       <label>Pendentes<span class="rit-step"><button class="round ghost" type="button" data-rit="menos" aria-label="Menos uma">−</button><input id="ritPend" type="number" min="0" inputmode="numeric" value="${s.pend}"><button class="round ghost" type="button" data-rit="mais" aria-label="Mais uma">+</button></span></label>
+      <label>Início<input type="time" data-rit-cfg="ini" value="${s.ini || ''}"></label>
       <label>Encerrar<input type="time" data-rit-cfg="fim" value="${s.fim}"></label>
       <label>Almoço<input type="time" data-rit-cfg="ai" value="${s.ai}"></label>
       <label>até<input type="time" data-rit-cfg="af" value="${s.af}"></label>
@@ -2859,7 +2866,9 @@ const RIT = {
     if (this.S.dia !== today()) { this.carregar(); this.preencher(); }
     const s = this.S, agora = Date.now(), fim = this.hora(s.fim) ?? agora, w = this.almoco();
     const resta = this.alvo() - this.util(s.marca, agora), sobra = this.util(agora, fim);
+    const ini = this.hora(s.ini);
     $('#ritSt').textContent = !s.pend ? 'Tudo respondido' : agora >= fim ? 'Expediente encerrado'
+      : ini != null && agora < ini ? `Começa às ${s.ini}`
       : w && agora >= w[0] && agora < w[1] ? `Almoço até ${s.af}` : 'Esta mensagem' + (this.bonus() >= 1000 ? ` · +${this.dur(this.bonus())}` : '');
     const cd = $('#ritCd');
     cd.textContent = s.pend ? this.relogio(resta) : '0:00';
