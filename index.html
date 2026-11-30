@@ -2343,31 +2343,6 @@ function botaoAddOpcional(at, redraw) {
     const fechar = () => { d.close(); d.remove(); };
     d.addEventListener('cancel', () => setTimeout(() => d.remove(), 0));
     d.addEventListener('click', e => { if (e.target === d) fechar(); });
-    // Lista com busca (18/11/2026, Puxar do cadastro): filtra pelo nome e pela linha de baixo, sem acento; esconde o grupo vazio.
-    const itens = opcoes.map(o => o.cab ? el('div', { class: 'escolha-cab', text: o.cab }) : el('button', { class: 'escolha-op', type: 'button', role: 'radio', 'aria-checked': String(o.v === valor),
-        onclick: () => { fechar(); aoEscolher(o.v); } },
-        o.ico ? o.ico() : null,
-        el('b', {}, o.t, o.sub ? el('small', { text: o.sub }) : null),
-        o.dir ? el('span', { class: 'v', text: o.dir }) : null,
-        el('span', { class: 'ok', 'aria-hidden': 'true', html: o.v === valor ? ICON.check : '' })));
-    const nada = el('p', { class: 'hint escolha-nada', text: 'Nada encontrado.', hidden: true });
-    const lista = el('div', { class: 'escolha-lista', role: 'radiogroup' }, itens, nada);
-    const campoBusca = busca ? el('input', { type: 'search', class: 'escolha-busca', placeholder: 'Buscar nome, telefone, placa ou cidade', 'aria-label': 'Buscar', autocomplete: 'off', enterkeyhint: 'search' }) : null;
-    if (campoBusca) {
-      campoBusca.addEventListener('input', () => {
-        const termos = semAcento(campoBusca.value).trim().split(/\s+/).filter(Boolean);
-        let cab = null, cabTem = false, algum = false;
-        opcoes.forEach((o, i) => {
-          if (o.cab) { if (cab) cab.hidden = !cabTem; cab = itens[i]; cabTem = false; return; }
-          const alvo = semAcento(`${o.t} ${o.sub || ''} ${(o.sub || '').replace(/[^a-z0-9]/gi, '')} ${o.k || ''}`);
-          const ok = termos.every(t => alvo.includes(t) || alvo.includes(t.replace(/[^a-z0-9]/g, '')));
-          itens[i].hidden = !ok; if (ok) { cabTem = true; algum = true; }
-        });
-        if (cab) cab.hidden = !cabTem;
-        nada.hidden = algum;
-      });
-      campoBusca.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); const b = itens.find(x => !x.hidden && x.classList.contains('escolha-op')); if (b) b.click(); } });
-    }
     d.append(el('div', { class: 'sheet-in' },
       el('div', { class: 'card-head' }, el('h2', { text: 'Adicionar opcional' }), el('button', { class: 'link-btn', type: 'button', onclick: fechar }, 'Cancelar')),
       el('div', { class: 'sheet-tags' }, livres.map(n => el('button', { class: 'sheet-tag', type: 'button', onclick: () => {
