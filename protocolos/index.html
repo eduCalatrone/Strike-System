@@ -2928,15 +2928,16 @@ const RIT = {
     const ini = this.hora(s.ini);
     $('#ritSt').textContent = !s.pend ? 'Tudo respondido' : agora >= fim ? 'Expediente encerrado'
       : ini != null && agora < ini ? `Começa às ${s.ini}`
-      : w && agora >= w[0] && agora < w[1] ? `Almoço até ${s.af}` : 'Esta mensagem' + (this.bonus() >= 1000 ? ` · +${this.dur(this.bonus())}` : '');
+      : w && agora >= w[0] && agora < w[1] ? `Almoço até ${s.af}` : 'Esta mensagem' + (s.pend && Math.max(0, this.bonus() - this.util(s.marca, agora)) >= 1000 ? ` · +${this.dur(this.bonus() - this.util(s.marca, agora))}` : '');
     const cd = $('#ritCd');
     cd.textContent = s.pend ? this.relogio(resta) : '0:00';
     cd.classList.toggle('over', s.pend > 0 && resta < 0);
     $('#ritAvg').textContent = s.pend && sobra > 0 ? this.dur(sobra / s.pend) : '-';
     $('#ritLeft').textContent = s.pend;
-    // Ao vivo: passou do tempo normal desta mensagem, o saldo começa a descer.
-    const normal = this.alvo() - this.bonus();
-    const bal = s.saldo - (s.pend ? Math.max(0, this.util(s.marca, agora) - normal) : 0), sb = $('#ritSaldo');
+    // Ao vivo, gasta primeiro o saldo (a sobra que veio da anterior) e depois o tempo normal da mensagem;
+    // passou dos dois, o saldo fica negativo. A conta ao responder é a mesma.
+    const usado = s.pend ? this.util(s.marca, agora) : 0, bonusResta = Math.max(0, this.bonus() - usado);
+    const bal = s.saldo - Math.min(usado, this.bonus()) - Math.max(0, usado - this.alvo()), sb = $('#ritSaldo');
     sb.textContent = Math.abs(bal) < 1000 ? '0min' : (bal > 0 ? '+' : '−') + this.dur(bal);
     sb.className = Math.abs(bal) < 1000 ? '' : bal > 0 ? 'pos' : 'neg';
     const fb = $('#ritFore');
