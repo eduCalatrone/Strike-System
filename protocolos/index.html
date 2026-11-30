@@ -349,41 +349,39 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 .chip.small { min-height: 40px; }
 .at-cli .round.small { width: 40px; height: 40px; border-radius: 10px; }
 
-/* Ritmo das respostas (topo de Mensagens): tempo para cada mensagem até a saída, sem o almoço */
-.rit { margin-top: 14px; padding: 14px 16px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 24px; overflow: hidden; }
-.rit-cd { display: grid; }
-.rit-cd span, .rit-nums small, .rit-cfg label { font-size: 12px; font-weight: 600; color: var(--muted); }
-.rit-cd b { font: 800 60px/.9 var(--cond); letter-spacing: .01em; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 3.6ch; transition: color .2s; }
+/* Ritmo das respostas (aba Ritmo): tempo para cada mensagem até a saída, sem o almoço */
+.rit-hero { position: relative; margin-top: 14px; padding: 22px 24px 28px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: end; gap: 20px; overflow: hidden; }
+.rit-cd { display: grid; gap: 6px; }
+.rit-cd span, .rit-num small, .rit-cfg label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.rit-cd b { font: 800 clamp(96px, 15vw, 176px)/.82 var(--cond); letter-spacing: .005em; font-variant-numeric: tabular-nums; white-space: nowrap; transition: color .2s; }
 .rit-cd b.over { color: var(--danger); }
-.rit-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.rit-nums small { display: block; }
-.rit-nums b { font: 700 25px/1.1 var(--cond); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.rit .pos { color: var(--ok); }
-.rit .neg { color: var(--danger); }
-.rit-acts { display: flex; align-items: center; gap: 8px; }
+.rit-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .rit-acts .btn { min-height: 52px; }
-.rit-acts .btn.primary { min-width: 150px; font-size: 16px; }
-.rit-acts .round { width: 44px; height: 44px; border-radius: 10px; }
-.rit-acts .round.on { background: var(--sel); color: var(--sel-ink); }
-.rit-cfg { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.rit-acts .btn.primary { grid-column: 1 / -1; min-height: 76px; font-size: 22px; }
+.rit-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--line); }
+.rit-bar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .4s var(--suave); }
+.rit-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.rit-num { padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.rit-num small { display: block; }
+.rit-num b { display: block; font: 700 32px/1.1 var(--cond); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rit-num b.pos { color: var(--ok); }
+.rit-num b.neg { color: var(--danger); }
+.rit-cfg { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin-top: 12px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
 .rit-cfg label { display: grid; gap: 4px; }
-.rit-cfg input { height: 40px; border: 1px solid var(--line-2); background: var(--field); border-radius: 10px; padding: 0 10px; color: var(--ink); font-size: 15px; }
-.rit-cfg input[type=number] { width: 70px; text-align: center; -moz-appearance: textfield; }
+.rit-cfg input { height: 42px; border: 1px solid var(--line-2); background: var(--field); border-radius: 10px; padding: 0 10px; color: var(--ink); font-size: 16px; }
+.rit-cfg input[type=number] { width: 72px; text-align: center; -moz-appearance: textfield; }
 .rit-cfg input::-webkit-inner-spin-button { -webkit-appearance: none; }
 .rit-step { display: flex; gap: 6px; }
-.rit-step .round { width: 40px; height: 40px; border-radius: 10px; font: 700 18px/1 var(--body); color: var(--ink); }
+.rit-step .round { width: 42px; height: 42px; border-radius: 10px; font: 700 18px/1 var(--body); color: var(--ink); }
 .rit-cfg .link { margin-left: auto; align-self: center; color: var(--muted); }
-.rit-bar { grid-column: 1 / -1; height: 4px; margin: 0 -16px; background: var(--line); }
-.rit-bar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .4s var(--suave); }
-@media (max-width: 860px) {
-  .rit { grid-template-columns: auto minmax(0, 1fr); }
-  .rit-acts { grid-column: 1 / -1; }
-  .rit-acts .btn.primary { flex: 1; }
+@media (max-width: 760px) {
+  .rit-hero { grid-template-columns: minmax(0, 1fr); padding: 18px 16px 24px; }
+  .rit-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
-  .rit { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .rit-cd b { font-size: 54px; }
-  .rit-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rit-cd b { font-size: 104px; }
+  .rit-num b { font-size: 27px; }
+  .rit-cfg .link { margin-left: 0; }
 }
 .at-cols { display: grid; gap: 22px; margin-top: 8px; }
 @media (min-width: 1080px) { .at-cols { grid-template-columns: minmax(0, 1fr) 400px; align-items: start; } }
@@ -447,7 +445,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 /* ---------- Menu de baixo (vidro, igual ao Controle) ---------- */
 .tabbar {
   position: fixed; z-index: 20; left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px)); max-width: 560px; margin: 0 auto; padding: 0 6px; border-radius: 30px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px)); max-width: 640px; margin: 0 auto; padding: 0 6px; border-radius: 30px;
   background: linear-gradient(180deg, var(--bar-top), var(--bar-bot)); border: 1px solid var(--glass-border);
   box-shadow: 0 10px 30px var(--glass-shadow), inset 0 1px 0 var(--glass-hi);
   backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%);
@@ -642,7 +640,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
   .c-dates { gap: 10px; }
   .c-dates strong { font-size: 17px; }
   .week { padding: 10px; }
-  .tabbar .ico, .tabbar .pill { width: 48px; }
+  .tabbar .ico, .tabbar .pill { width: 44px; }
+  .tabbar button { font-size: 10px; letter-spacing: -.02em; padding: 6px 0; }
+  .nav-in { gap: 0; }
   .clock .tm { font-size: 30px; }
   .msgs { grid-template-columns: 1fr; }
   .at-opts { width: 100%; }
@@ -743,6 +743,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
       <button type="button" data-view="mensagens">
         <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.1A8 8 0 1 1 20 11.5z"/><path d="M8.5 10.5h7M8.5 13.5h4"/></svg></span>
         <span class="lbl">Mensagens</span>
+      </button>
+      <button type="button" data-view="ritmo">
+        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M10 3h4M18.5 6.5l1.5-1.5"/></svg></span>
+        <span class="lbl">Ritmo</span>
       </button>
       <button type="button" data-view="historico">
         <span class="ico" id="icoHist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4v4h4"/><path d="M12 8v4.5l3 2"/></svg></span>
@@ -1400,6 +1404,15 @@ function render(opts = {}) {
     // A tela de mensagens guarda o que está sendo digitado: só monta de novo quando entra nela.
     if (main.dataset.view !== 'mensagens' || opts.force) { main.dataset.view = 'mensagens'; AT.montar(); }
     AT.relogio(true);
+    return;
+  }
+  if (view === 'ritmo') {
+    $('#pageTitle').textContent = 'Ritmo';
+    $('#stats').textContent = '';
+    $('#banner').innerHTML = '';
+    if (main.dataset.view !== 'ritmo' || opts.force) { main.dataset.view = 'ritmo'; main.innerHTML = RIT.html(); }
+    AT.relogio(true);
+    RIT.tick();
     return;
   }
   // Relógio e clima também em Protocolos e Clientes (não no Histórico nem dentro de um cliente).
@@ -2488,7 +2501,6 @@ const AT = {
     if (!this.carregado) { main.innerHTML = ''; await this.carregar(); if (main.dataset.view !== 'mensagens') return; }
     const per = this.periodo;
     main.innerHTML = `<div id="atRoot" class="${this.editando ? 'editando' : ''}">
-      ${RIT.html()}
       <div class="at-bar">
         <div class="at-cli">
           <label for="atNomeCli">Cliente</label>
@@ -2519,7 +2531,6 @@ const AT = {
       </div>
     </div>`;
     this.desenhar();
-    RIT.tick();
   },
   ferramentas(tipo, i) {
     return `<div class="edit-tools"><button class="mini-btn" type="button" data-at-edit="${tipo}" data-i="${i}">Editar</button><button class="mini-btn del" type="button" data-at-del="${tipo}" data-i="${i}">Excluir</button></div>`;
@@ -2744,11 +2755,11 @@ const AT = {
 };
 
 /* ================= ritmo das respostas (WhatsApp) ================= */
-// Quanto tempo dá para cada mensagem até a hora de sair, sem contar o almoço.
+// Aba Ritmo: quanto tempo dá para cada mensagem até a hora de sair, sem contar o almoço.
 // Fica só neste aparelho (localStorage); vira o dia, zera as respondidas e mantém as pendentes.
 const RIT = {
   KEY: 'protocolos:ritmo',
-  S: null, hist: [], cfgAberta: false,
+  S: null, hist: [],
   novoDia() {
     const sab = new Date().getDay() === 6, agora = Date.now();
     return { dia: today(), pend: 0, feitas: 0, fim: sab ? '13:00' : '18:00', ai: sab ? '' : '12:00', af: sab ? '' : '14:00', marca: agora, inicio: agora, saldo: 0 };
@@ -2785,29 +2796,28 @@ const RIT = {
   html() {
     if (!this.S) this.carregar();
     const s = this.S;
-    return `<section class="rit" id="rit">
+    return `<section class="rit-hero" id="rit">
       <div class="rit-cd"><span id="ritSt">Esta mensagem</span><b id="ritCd">0:00</b></div>
-      <div class="rit-nums">
-        <div><small>Média</small><b id="ritAvg">-</b></div>
-        <div><small>Faltam</small><b id="ritLeft">0</b></div>
-        <div><small>Saldo</small><b id="ritSaldo">0min</b></div>
-        <div><small>Término</small><b id="ritFore">-</b></div>
-      </div>
       <div class="rit-acts">
         <button class="btn primary" type="button" data-rit="ok" title="Respondi (espaço)">Respondi</button>
-        <button class="btn" type="button" data-rit="mais" title="Chegou mais uma">+1</button>
-        <button class="round ghost" type="button" data-rit="desfazer" title="Desfazer" aria-label="Desfazer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
-        <button class="round ghost${this.cfgAberta ? ' on' : ''}" type="button" data-rit="ajustes" title="Ajustar" aria-label="Ajustar" aria-expanded="${this.cfgAberta}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
-      </div>
-      <div class="rit-cfg" id="ritCfg"${this.cfgAberta ? '' : ' hidden'}>
-        <label>Pendentes<span class="rit-step"><button class="round ghost" type="button" data-rit="menos" aria-label="Menos uma">−</button><input id="ritPend" type="number" min="0" inputmode="numeric" value="${s.pend}"><button class="round ghost" type="button" data-rit="mais" aria-label="Mais uma">+</button></span></label>
-        <label>Encerrar<input type="time" data-rit-cfg="fim" value="${s.fim}"></label>
-        <label>Almoço<input type="time" data-rit-cfg="ai" value="${s.ai}"></label>
-        <label>até<input type="time" data-rit-cfg="af" value="${s.af}"></label>
-        <button class="link" type="button" data-rit="zerar">Zerar dia</button>
+        <button class="btn" type="button" data-rit="mais" title="Chegou mais uma (+)">+1</button>
+        <button class="btn" type="button" data-rit="desfazer">Desfazer</button>
       </div>
       <div class="rit-bar"><i id="ritProg"></i></div>
-    </section>`;
+    </section>
+    <div class="rit-nums">
+      <div class="rit-num"><small>Média</small><b id="ritAvg">-</b></div>
+      <div class="rit-num"><small>Faltam</small><b id="ritLeft">0</b></div>
+      <div class="rit-num"><small>Saldo</small><b id="ritSaldo">0min</b></div>
+      <div class="rit-num"><small>Término</small><b id="ritFore">-</b></div>
+    </div>
+    <div class="rit-cfg">
+      <label>Pendentes<span class="rit-step"><button class="round ghost" type="button" data-rit="menos" aria-label="Menos uma">−</button><input id="ritPend" type="number" min="0" inputmode="numeric" value="${s.pend}"><button class="round ghost" type="button" data-rit="mais" aria-label="Mais uma">+</button></span></label>
+      <label>Encerrar<input type="time" data-rit-cfg="fim" value="${s.fim}"></label>
+      <label>Almoço<input type="time" data-rit-cfg="ai" value="${s.ai}"></label>
+      <label>até<input type="time" data-rit-cfg="af" value="${s.af}"></label>
+      <button class="link" type="button" data-rit="zerar">Zerar dia</button>
+    </div>`;
   },
   preencher() {
     const s = this.S;
@@ -2822,13 +2832,6 @@ const RIT = {
   },
   acao(a) {
     const s = this.S, agora = Date.now();
-    if (a === 'ajustes') {
-      this.cfgAberta = !this.cfgAberta;
-      $('#ritCfg').hidden = !this.cfgAberta;
-      const b = $('[data-rit="ajustes"]'); b.classList.toggle('on', this.cfgAberta); b.setAttribute('aria-expanded', this.cfgAberta);
-      if (this.cfgAberta) $('#ritPend').focus();
-      return;
-    }
     if (a === 'ok') {
       if (!s.pend) return;
       this.snap();
@@ -2884,10 +2887,10 @@ $('#main').addEventListener('change', e => {
   }
 });
 $('#main').addEventListener('click', e => {
+  const rit = e.target.closest('[data-rit]');
+  if (rit) { RIT.acao(rit.dataset.rit); return; }
   if (!$('#atRoot')) return;
   const t = e.target;
-  const rit = t.closest('[data-rit]');
-  if (rit) { RIT.acao(rit.dataset.rit); return; }
   const per = t.closest('[data-per]');
   if (per) { AT.pref.auto = false; AT.pref.periodo = per.dataset.per; AT.salvarPref(); AT.marcarPeriodo(); return; }
   if (t.closest('#atAuto')) { AT.pref.auto = !AT.auto; AT.salvarPref(); AT.marcarPeriodo(); return; }
@@ -3212,6 +3215,12 @@ document.addEventListener('keydown', e => {
     if (e.key === 'ArrowRight') step(1);
     return;
   }
+  if (S.view === 'ritmo' && !S.client) {
+    if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === ' ' && !e.target.closest?.('button, a')) { e.preventDefault(); RIT.acao('ok'); }
+    if (e.key === '+') RIT.acao('mais');
+    return;
+  }
   if (S.view === 'mensagens' && !S.client) {
     if (typing(e)) { if (e.key === 'Escape') e.target.blur(); return; }
     if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -3219,7 +3228,6 @@ document.addEventListener('keydown', e => {
       if (el) AT.copiar(el);
       return;
     }
-    if (e.key === ' ' && !e.target.closest?.('button, [role=button], a')) { e.preventDefault(); RIT.acao('ok'); return; }
     if (e.key === 'Escape') { AT.nome = ''; const n = $('#atNomeCli'); if (n) n.value = ''; AT.previas(); }
     return;
   }
