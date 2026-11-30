@@ -2865,6 +2865,13 @@ const RIT = {
     const c = this.bonus();
     return (this.util(s.marca, this.hora(s.fim)) - c) / s.pend + c;
   },
+  // "Esta mensagem · 6min 10s + 4min saldo": tempo normal da mensagem e o saldo que ainda resta.
+  rotulo(agora) {
+    const s = this.S;
+    if (!s.pend) return 'Esta mensagem';
+    const b = this.bonus(), resto = Math.max(0, b - this.util(s.marca, agora));
+    return `Esta mensagem · ${this.dur(this.alvo() - b)}` + (resto >= 1000 ? ` + ${this.dur(resto)} saldo` : '');
+  },
   relogio(ms) {
     const s = Math.floor(Math.abs(ms) / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
     return (ms < 0 ? '+' : '') + (h ? `${h}:${pad(m)}` : m) + ':' + pad(s % 60);
@@ -2952,7 +2959,7 @@ const RIT = {
     const ini = this.hora(s.ini);
     $('#ritSt').textContent = !s.pend ? 'Tudo respondido' : agora >= fim ? 'Expediente encerrado'
       : ini != null && agora < ini ? `Começa às ${s.ini}`
-      : w && agora >= w[0] && agora < w[1] ? `Almoço até ${s.af}` : 'Esta mensagem' + (s.pend && Math.max(0, this.bonus() - this.util(s.marca, agora)) >= 1000 ? ` · +${this.dur(this.bonus() - this.util(s.marca, agora))}` : '');
+      : w && agora >= w[0] && agora < w[1] ? `Almoço até ${s.af}` : this.rotulo(agora);
     const cd = $('#ritCd');
     cd.textContent = s.pend ? this.relogio(resta) : '0:00';
     cd.classList.toggle('over', s.pend > 0 && resta < 0);
