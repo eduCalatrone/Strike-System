@@ -2908,8 +2908,9 @@ const RIT = {
     if (a === 'ok') {
       if (!s.pend) return;
       this.snap();
-      const sobra = this.alvo() - this.util(s.marca, agora);
-      s.saldo += sobra;
+      // Saldo conta só contra o tempo normal (x); a sobra que veio da anterior já estava no saldo.
+      const usado = this.util(s.marca, agora), alvo = this.alvo(), sobra = alvo - usado;
+      s.saldo += alvo - this.bonus() - usado;
       s.feitas++; s.pend--; s.marca = agora;
       s.extra = s.pend ? Math.max(0, sobra) : 0;
     } else if (a === 'mais') { this.snap(); this.definirPend(s.pend + 1); }
@@ -2933,7 +2934,9 @@ const RIT = {
     cd.classList.toggle('over', s.pend > 0 && resta < 0);
     $('#ritAvg').textContent = s.pend && sobra > 0 ? this.dur(sobra / s.pend) : '-';
     $('#ritLeft').textContent = s.pend;
-    const bal = s.saldo + (s.pend && resta < 0 ? resta : 0), sb = $('#ritSaldo');
+    // Ao vivo: passou do tempo normal desta mensagem, o saldo começa a descer.
+    const normal = this.alvo() - this.bonus();
+    const bal = s.saldo - (s.pend ? Math.max(0, this.util(s.marca, agora) - normal) : 0), sb = $('#ritSaldo');
     sb.textContent = Math.abs(bal) < 1000 ? '0min' : (bal > 0 ? '+' : '−') + this.dur(bal);
     sb.className = Math.abs(bal) < 1000 ? '' : bal > 0 ? 'pos' : 'neg';
     const fb = $('#ritFore');
