@@ -2826,9 +2826,26 @@ const AT = {
 const RIT = {
   KEY: 'protocolos:ritmo',
   S: null, hist: [],
+  // Horários escolhidos nos Ajustes ficam guardados (um jeito para a semana e outro para o sábado).
+  KEY_HORAS: 'protocolos:ritmo:horarios',
+  tipoDia() { return new Date().getDay() === 6 ? 'sabado' : 'semana'; },
+  horarios() {
+    const sab = this.tipoDia() === 'sabado';
+    const pad0 = { ini: '08:00', fim: sab ? '13:00' : '18:00', ai: sab ? '' : '12:00', af: sab ? '' : '14:00' };
+    let g = null;
+    try { g = JSON.parse(localStorage.getItem(this.KEY_HORAS))?.[this.tipoDia()]; } catch {}
+    return g && typeof g === 'object' ? { ...pad0, ...g } : pad0;
+  },
+  guardarHorarios() {
+    const s = this.S;
+    try {
+      const g = JSON.parse(localStorage.getItem(this.KEY_HORAS) || '{}') || {};
+      g[this.tipoDia()] = { ini: s.ini, fim: s.fim, ai: s.ai, af: s.af };
+      localStorage.setItem(this.KEY_HORAS, JSON.stringify(g));
+    } catch {}
+  },
   novoDia() {
-    const sab = new Date().getDay() === 6, agora = Date.now();
-    return { dia: today(), pend: 0, feitas: 0, extra: 0, ult: [], pausas: [], pausaDe: null, ini: '08:00', fim: sab ? '13:00' : '18:00', ai: sab ? '' : '12:00', af: sab ? '' : '14:00', marca: agora, inicio: agora, saldo: 0 };
+    return { dia: today(), pend: 0, feitas: 0, pausas: [], pausaDe: null, ...this.horarios(), marca: Date.now(), saldo: 0 };
   },
   carregar() {
     let s = null;
@@ -2837,6 +2854,7 @@ const RIT = {
     if (s.ini === undefined) s.ini = '08:00';
     if (!Array.isArray(s.pausas)) s.pausas = [];
     if (s.pausaDe === undefined) s.pausaDe = null;
+    delete s.extra; delete s.ult; delete s.inicio;
     this.S = s;
   },
   salvar() { try { localStorage.setItem(this.KEY, JSON.stringify(this.S)); } catch {} },
@@ -2849,12 +2867,16 @@ const RIT = {
     if (s.pausaDe) l.push([s.pausaDe, Math.max(s.pausaDe, Date.now())]);
     return l;
   },
-  // Almoço configurado, a não ser que já tenha saído para almoçar: uma saída de 30 min ou mais
-  // perto do horário do almoço (de 1 h antes do começo até o fim) toma o lugar dele.
+  // Almoço configurado, a não ser que já tenha saído para almoçar: uma saída de 30 min ou mais que cruza
+  // o horário do almoço, ou de 45 min ou mais que começa até 1 h antes dele, toma o lugar dele.
   almoco() {
     const w = this.almocoConfig();
     if (!w) return null;
-    const tomou = this.saidas().some(p => p[1] - p[0] >= 30 * 60000 && p[1] > w[0] - 3600000 && p[0] < w[1]);
+    const M = 60000;
+    const tomou = this.saidas().some(p => {
+      const d = p[1] - p[0];
+      return (d >= 30 * M && p[1] > w[0] && p[0] < w[1]) || (d >= 45 * M && p[0] >= w[0] - 60 * M && p[0] < w[1]);
+    });
     return tomou ? null : w;
   },
   // Intervalos que não contam (almoço e saídas), juntos e em ordem.
@@ -2881,7 +2903,6 @@ const RIT = {
     }
     return t + ms;
   },
-  // Sobra da mensagem anterior vai inteira para a próxima (x + o que sobrou); as outras continuam com a média.
   // Ex.: 60 min para 10 = 6 min cada; respondeu em 1,5 min, a próxima fica com 6 + 4,5 = 10,5 min.
   // O saldo inteiro vai para a mensagem atual (tempo dela = x + saldo): folga soma e atraso tira.
   // Assim, contagem positiva = terminar antes da hora de encerrar mantendo x nas próximas.
@@ -2898,7 +2919,7 @@ const RIT = {
     if (!s.pend) return 'Esta mensagem';
     const b = this.bonus(), base = this.dur(this.alvo() - b);
     if (b < 0) return b <= -1000 ? `Esta mensagem · ${base} − ${this.dur(-b)} saldo` : `Esta mensagem · ${base}`;
-    const resto = Math.max(0, b - this.util(s.marca, agora));
+    const resto = b - Math.max(0, this.util(s.marca, agora) - (this.alvo() - b));
     return `Esta mensagem · ${base}` + (resto >= 1000 ? ` + ${this.dur(resto)} saldo` : '');
   },
   relogio(ms) {
@@ -2948,13 +2969,17 @@ const RIT = {
         if (campo === 'af' && !s.ai) s.ai = mais(v, -120);
       }
     } else if (v) s[campo] = v;
+    this.guardarHorarios();
     this.salvar(); this.preencher(); this.tick();
   },
   // Quando a fila estava vazia (ou ainda não respondeu nenhuma e acertou o número), o relógio começa agora.
+  // Chegou mensagem nova: o saldo zera. Ele era medido contra o x antigo; zerado, o tempo dele se divide
+  // entre todas as pendentes (nenhum minuto se perde) e o x novo fica certo.
   definirPend(n, acerto) {
     const s = this.S;
     n = Math.max(0, n | 0);
-    if ((!s.pend && n > 0) || (acerto && !s.feitas)) { s.marca = Date.now(); s.extra = 0; if (!s.feitas) s.inicio = s.marca; }
+    if ((!s.pend && n > 0) || (acerto && !s.feitas)) s.marca = Date.now();
+    if (n > s.pend) s.saldo = 0;
     s.pend = n;
   },
   acao(a) {
@@ -2973,15 +2998,14 @@ const RIT = {
       if (!s.pend) return;
       this.snap();
       // Saldo conta só contra o tempo normal (x); a sobra que veio da anterior já estava no saldo.
-      const usado = this.util(s.marca, agora), alvo = this.alvo(), sobra = alvo - usado;
-      s.saldo += alvo - this.bonus() - usado;
-      s.ult = [...(s.ult || []), usado].slice(-5);
+      const usado = this.util(s.marca, agora);
+      s.saldo += this.alvo() - this.bonus() - usado;
       s.feitas++; s.pend--; s.marca = agora;
-      s.extra = s.pend ? Math.max(0, sobra) : 0;
+      if (!s.pend) s.saldo = 0;
     } else if (a === 'mais') { this.snap(); this.definirPend(s.pend + 1); }
     else if (a === 'menos') { if (!s.pend) return; this.snap(); this.definirPend(s.pend - 1); }
     else if (a === 'desfazer') { if (!this.hist.length) return; this.S = JSON.parse(this.hist.pop()); this.preencher(); }
-    else if (a === 'zerar') { this.snap(); const p = s.pend; this.S = this.novoDia(); this.S.pend = p; this.preencher(); }
+    else if (a === 'zerar') { this.snap(); this.S = { ...this.novoDia(), pend: s.pend, ini: s.ini, fim: s.fim, ai: s.ai, af: s.af }; this.preencher(); }
     this.salvar();
     this.tick();
   },
@@ -2989,7 +3013,7 @@ const RIT = {
     if (!$('#rit') || !this.S) return;
     if (this.S.dia !== today()) { this.carregar(); this.preencher(); }
     const s = this.S, agora = Date.now(), fim = this.hora(s.fim) ?? agora, w = this.almoco();
-    const resta = this.alvo() - this.util(s.marca, agora), sobra = this.util(agora, fim);
+    const resta = this.alvo() - this.util(s.marca, agora);
     const ini = this.hora(s.ini);
     $('#ritSt').textContent = s.pausaDe ? `Fora desde ${hhmm(new Date(s.pausaDe))}` : !s.pend ? 'Tudo respondido' : agora >= fim ? 'Expediente encerrado'
       : ini != null && agora < ini ? `Começa às ${s.ini}`
@@ -2998,15 +3022,12 @@ const RIT = {
     cd.textContent = s.pend ? this.relogio(resta) : '0:00';
     cd.classList.toggle('over', s.pend > 0 && resta < 0 && !s.pausaDe);
     cd.classList.toggle('pausa', !!s.pausaDe);
-    $('#ritAvg').textContent = s.pend && sobra > 0 ? this.dur(sobra / s.pend) : '-';
+    $('#ritAvg').textContent = s.pend ? this.dur(Math.max(0, this.alvo() - this.bonus())) : '-';
     $('#ritLeft').textContent = s.pend;
-    // Ao vivo, gasta primeiro o saldo (a sobra que veio da anterior) e depois o tempo normal da mensagem;
-    // passou dos dois, o saldo fica negativo. A conta ao responder é a mesma.
-    // Saldo positivo: é gasto primeiro e, acabando, fica negativo só depois de passar do tempo da mensagem.
-    // Saldo negativo: fica como está e só piora depois de passar do tempo normal (x).
+    // Ao vivo: primeiro corre o tempo normal da mensagem (x); passou dele, o saldo começa a descer.
+    // Ao responder antes do x, o que sobrou do x entra no saldo.
     const usado = s.pend ? this.util(s.marca, agora) : 0, bon = s.pend ? this.bonus() : 0;
-    const bal = bon >= 0 ? s.saldo - Math.min(usado, bon) - Math.max(0, usado - this.alvo())
-      : s.saldo - Math.max(0, usado - (this.alvo() - bon)), sb = $('#ritSaldo');
+    const bal = s.saldo - Math.max(0, usado - (this.alvo() - bon)), sb = $('#ritSaldo');
     sb.textContent = Math.abs(bal) < 1000 ? '0min' : (bal > 0 ? '+' : '−') + this.dur(bal);
     sb.className = Math.abs(bal) < 1000 ? '' : bal > 0 ? 'pos' : 'neg';
     const fb = $('#ritFore');
