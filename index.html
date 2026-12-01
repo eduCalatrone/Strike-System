@@ -6728,6 +6728,15 @@ function renderAgendaItem(idRaw) {
       prazo: Math.max(0, Math.min(90, parseInt(fPrazo.value, 10) || 0)), valor: v.valor, entrada: v.valor == null ? null : v.entrada, obs: fObs.value.trim(), status };
     if (commit(() => {
       DB.agenda = a ? agendaAtiva().map(x => x.id === a.id ? reg : x) : [...agendaAtiva(), reg];
+      // Data ou prazo mudou na agenda: o protocolo ligado acompanha (entrada e entrega; as horas ficam).
+      if (a && (a.data !== reg.data || (a.prazo || 0) !== reg.prazo)) {
+        for (const p of protocolosDaAgenda(a.id)) {
+          if (p.estado.tipo === 'os') continue;
+          const d = p.estado.datas = { ent: '', entH: '', sai: '', saiH: '', semData: false, ...p.estado.datas };
+          d.ent = reg.data; d.sai = somaDias(reg.data, reg.prazo); d.semData = false;
+          p.atualizadoEm = Date.now();
+        }
+      }
       if (ev) DB.eventos = eventosAtivos().filter(x => x.id !== ev.id); // o evento virou este agendamento
     })) {
       S.converterDe = null;
@@ -7696,10 +7705,26 @@ function renderProtocolo(pid) {
     const datas = os
       ? [fld('Data de execução', inp(e.os, 'data', { type: 'date' })),
         seg([['feito', 'Executado'], ['andamento', 'Em andamento']], e.os.status, k => { e.os.status = k; }, 'Situação do serviço')]
-      : [el('div', { class: 'row' }, fld('Entrada', inp(e.datas, 'ent', { type: 'date' })), fld('Hora (opcional)', inp(e.datas, 'entH', { type: 'time' }))),
-        el('div', { class: 'row' }, fld('Entrega', inp(e.datas, 'sai', { type: 'date' })), fld('Hora (opcional)', inp(e.datas, 'saiH', { type: 'time' }))),
+      : (() => {
+        // Trocar a entrada leva a entrega junto, mantendo o prazo (01/12/2026).
+        const fEnt = inp(e.datas, 'ent', { type: 'date' }), fSai = inp(e.datas, 'sai', { type: 'date' });
+        let entAnt = e.datas.ent;
+        const arrastar = () => {
+          const novo = fEnt.value;
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(novo)) return;
+          const sai = e.datas.sai;
+          if (entAnt && novo !== entAnt && sai && sai >= entAnt) {
+            e.datas.sai = somaDias(sai, Math.round((dataDe(novo) - dataDe(entAnt)) / 864e5));
+            fSai.value = e.datas.sai; mudou();
+          }
+          entAnt = novo;
+        };
+        fEnt.addEventListener('input', arrastar); fEnt.addEventListener('change', arrastar);
+        return [el('div', { class: 'row' }, fld('Entrada', fEnt), fld('Hora (opcional)', inp(e.datas, 'entH', { type: 'time' }))),
+          el('div', { class: 'row' }, fld('Entrega', fSai), fld('Hora (opcional)', inp(e.datas, 'saiH', { type: 'time' })))];
+      })().concat([
         hintDatas,
-        marcar(e.datas, 'semData', 'Sem data definida (sai "A definir")')];
+        marcar(e.datas, 'semData', 'Sem data definida (sai "A definir")')]);
 
     const modos = os ? [['none', 'Sem entrada'], ['valor', 'Teve entrada']] : [['pct', '30%'], ['valor', 'Valor fixo'], ['zero', 'Sem entrada'], ['none', 'À vista']];
     const modoAtual = os ? (e.pag.modo === 'valor' ? 'valor' : 'none') : e.pag.modo;
@@ -7783,7 +7808,7 @@ function renderProtocolo(pid) {
     // Datas por extenso, para conferir o dia da semana.
     if (e.tipo !== 'os') hintDatas.textContent = e.datas.semData ? 'O cronograma sai "A definir".'
       : e.datas.ent && e.datas.sai && e.datas.sai >= e.datas.ent ? `${DIAS_SEMANA[dataDe(e.datas.ent).getDay()]}, ${brData(e.datas.ent)} até ${DIAS_SEMANA[dataDe(e.datas.sai).getDay()].toLowerCase()}, ${brData(e.datas.sai)} · ${c.execTxt}`
-        : 'Sem data o protocolo não é gerado.';
+        : e.datas.ent && e.datas.sai ? 'A entrega está antes da entrada.' : 'Sem data o protocolo não é gerado.';
     if (legInput.el) legInput.el.placeholder = c.legAuto || 'Opcional (ex.: Pagamento via Pix)';
     preencher(resumo, el('span', {}, 'Total ', el('b', { text: fmtBRL(c.total) })),
       c.entrada != null ? el('span', {}, 'Entrada ', el('b', { text: fmtBRL(c.entrada) })) : null,
