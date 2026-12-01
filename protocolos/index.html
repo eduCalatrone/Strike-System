@@ -363,7 +363,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 .rit-acts .btn.primary { grid-column: 1 / -1; min-height: 76px; font-size: 22px; }
 .rit-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--line); }
 .rit-bar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .4s var(--suave); }
-.rit-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.rit-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .rit-num { padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
 .rit-num small { display: block; }
 .rit-num b { display: block; font: 700 32px/1.1 var(--cond); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -398,7 +398,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 .sheet.relogio footer .gap { flex: 1; }
 @media (max-width: 760px) {
   .rit-hero { grid-template-columns: minmax(0, 1fr); padding: 18px 16px 24px; }
-  .rit-nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
   .rit-cd b { font-size: 104px; }
@@ -2845,7 +2844,7 @@ const RIT = {
     } catch {}
   },
   novoDia() {
-    return { dia: today(), pend: 0, feitas: 0, pausas: [], pausaDe: null, ...this.horarios(), marca: Date.now(), saldo: 0 };
+    return { dia: today(), pend: 0, feitas: 0, pausas: [], pausaDe: null, ...this.horarios(), marca: Date.now() };
   },
   carregar() {
     let s = null;
@@ -2854,7 +2853,7 @@ const RIT = {
     if (s.ini === undefined) s.ini = '08:00';
     if (!Array.isArray(s.pausas)) s.pausas = [];
     if (s.pausaDe === undefined) s.pausaDe = null;
-    delete s.extra; delete s.ult; delete s.inicio;
+    delete s.extra; delete s.ult; delete s.inicio; delete s.saldo;
     this.S = s;
   },
   salvar() { try { localStorage.setItem(this.KEY, JSON.stringify(this.S)); } catch {} },
@@ -2903,24 +2902,11 @@ const RIT = {
     }
     return t + ms;
   },
-  // Ex.: 60 min para 10 = 6 min cada; respondeu em 1,5 min, a próxima fica com 6 + 4,5 = 10,5 min.
-  // O saldo inteiro vai para a mensagem atual (tempo dela = x + saldo): folga soma e atraso tira.
-  // Assim, contagem positiva = terminar antes da hora de encerrar mantendo x nas próximas.
-  bonus() { const s = this.S; return Math.min(s.saldo || 0, this.util(s.marca, this.hora(s.fim))); },
+  // Conta simples: tempo que falta até encerrar (sem almoço e saídas), contado do começo desta mensagem,
+  // dividido pelas pendentes. Respondeu rápido, sobra mais tempo e a próxima divisão já fica maior.
   alvo() {
     const s = this.S;
-    if (!s.pend) return 0;
-    const c = this.bonus();
-    return (this.util(s.marca, this.hora(s.fim)) - c) / s.pend + c;
-  },
-  // "Esta mensagem · 6min 10s + 4min saldo": tempo normal da mensagem e o saldo que ainda resta.
-  rotulo(agora) {
-    const s = this.S;
-    if (!s.pend) return 'Esta mensagem';
-    const b = this.bonus(), base = this.dur(this.alvo() - b);
-    if (b < 0) return b <= -1000 ? `Esta mensagem · ${base} − ${this.dur(-b)} saldo` : `Esta mensagem · ${base}`;
-    const resto = b - Math.max(0, this.util(s.marca, agora) - (this.alvo() - b));
-    return `Esta mensagem · ${base}` + (resto >= 1000 ? ` + ${this.dur(resto)} saldo` : '');
+    return s.pend ? this.util(s.marca, this.hora(s.fim)) / s.pend : 0;
   },
   relogio(ms) {
     const s = Math.floor(Math.abs(ms) / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
@@ -2945,10 +2931,9 @@ const RIT = {
       <div class="rit-bar"><i id="ritProg"></i></div>
     </section>
     <div class="rit-nums">
-      <div class="rit-num"><small>Média</small><b id="ritAvg">-</b></div>
+      <div class="rit-num"><small>Por mensagem</small><b id="ritAvg">-</b></div>
       <div class="rit-num"><small>Faltam</small><b id="ritLeft">0</b></div>
-      <div class="rit-num"><small>Saldo</small><b id="ritSaldo">0min</b></div>
-      <div class="rit-num"><small>Término</small><b id="ritFore">-</b></div>
+      <div class="rit-num"><small>Tempo restante</small><b id="ritResto">-</b></div>
     </div>
 `;
   },
@@ -2973,13 +2958,10 @@ const RIT = {
     this.salvar(); this.preencher(); this.tick();
   },
   // Quando a fila estava vazia (ou ainda não respondeu nenhuma e acertou o número), o relógio começa agora.
-  // Chegou mensagem nova: o saldo zera. Ele era medido contra o x antigo; zerado, o tempo dele se divide
-  // entre todas as pendentes (nenhum minuto se perde) e o x novo fica certo.
   definirPend(n, acerto) {
     const s = this.S;
     n = Math.max(0, n | 0);
     if ((!s.pend && n > 0) || (acerto && !s.feitas)) s.marca = Date.now();
-    if (n > s.pend) s.saldo = 0;
     s.pend = n;
   },
   acao(a) {
@@ -2997,11 +2979,7 @@ const RIT = {
     else if (a === 'ok') {
       if (!s.pend) return;
       this.snap();
-      // Saldo conta só contra o tempo normal (x); a sobra que veio da anterior já estava no saldo.
-      const usado = this.util(s.marca, agora);
-      s.saldo += this.alvo() - this.bonus() - usado;
       s.feitas++; s.pend--; s.marca = agora;
-      if (!s.pend) s.saldo = 0;
     } else if (a === 'mais') { this.snap(); this.definirPend(s.pend + 1); }
     else if (a === 'menos') { if (!s.pend) return; this.snap(); this.definirPend(s.pend - 1); }
     else if (a === 'desfazer') { if (!this.hist.length) return; this.S = JSON.parse(this.hist.pop()); this.preencher(); }
@@ -3017,27 +2995,14 @@ const RIT = {
     const ini = this.hora(s.ini);
     $('#ritSt').textContent = s.pausaDe ? `Fora desde ${hhmm(new Date(s.pausaDe))}` : !s.pend ? 'Tudo respondido' : agora >= fim ? 'Expediente encerrado'
       : ini != null && agora < ini ? `Começa às ${s.ini}`
-      : w && agora >= w[0] && agora < w[1] ? `Almoço até ${s.af}` : this.rotulo(agora);
+      : w && agora >= w[0] && agora < w[1] ? `Almoço até ${s.af}` : 'Esta mensagem';
     const cd = $('#ritCd');
     cd.textContent = s.pend ? this.relogio(resta) : '0:00';
     cd.classList.toggle('over', s.pend > 0 && resta < 0 && !s.pausaDe);
     cd.classList.toggle('pausa', !!s.pausaDe);
-    $('#ritAvg').textContent = s.pend ? this.dur(Math.max(0, this.alvo() - this.bonus())) : '-';
+    $('#ritAvg').textContent = s.pend ? this.dur(this.alvo()) : '-';
     $('#ritLeft').textContent = s.pend;
-    // Ao vivo: primeiro corre o tempo normal da mensagem (x); passou dele, o saldo começa a descer.
-    // Ao responder antes do x, o que sobrou do x entra no saldo.
-    const usado = s.pend ? this.util(s.marca, agora) : 0, bon = s.pend ? this.bonus() : 0;
-    const bal = s.saldo - Math.max(0, usado - (this.alvo() - bon)), sb = $('#ritSaldo');
-    sb.textContent = Math.abs(bal) < 1000 ? '0min' : (bal > 0 ? '+' : '−') + this.dur(bal);
-    sb.className = Math.abs(bal) < 1000 ? '' : bal > 0 ? 'pos' : 'neg';
-    const fb = $('#ritFore');
-    if (!s.pend) { fb.textContent = s.feitas ? 'Feito' : '-'; fb.className = s.feitas ? 'pos' : ''; }
-    else {
-      // Respondendo esta agora e as outras no tempo normal (x): antes da hora de encerrar
-      // sempre que a contagem está positiva.
-      const f = this.somar(agora, (this.alvo() - this.bonus()) * (s.pend - 1));
-      fb.textContent = hhmm(new Date(f)); fb.className = f > fim + 999 ? 'neg' : 'pos';
-    }
+    $('#ritResto').textContent = this.dur(this.util(agora, fim));
     const tot = s.feitas + s.pend;
     $('#ritProg').style.width = (tot ? s.feitas / tot * 100 : 0) + '%';
     const bOk = $('[data-rit="ok"]'), bSai = $('[data-rit="sai"]');
