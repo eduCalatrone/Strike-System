@@ -4837,10 +4837,10 @@ function renderNew(placaRaw) {
     const dist = p => { const d = dataDoProtocolo(p.estado); return d ? Math.abs(dataDe(d).getTime() - hoje) : 9e15; };
     const peso = p => (placaDoProt(p) === placa ? 0 : nome && mesmoClienteNome(nome, p.estado.cliente && p.estado.cliente.nome) ? 1 : !placaDoProt(p) ? 2 : 3);
     const ord = [...listaProt].sort((a, b) => peso(a) - peso(b) || dist(a) - dist(b)).slice(0, 60);
-    return [...ord.map(p => { const d = dataDoProtocolo(p.estado); return { v: p.id, t: protoNome(p.estado.cliente && p.estado.cliente.nome) || 'Sem nome',
-      sub: [protoCurto(p.estado.serv && p.estado.serv.titulo), p.estado.veiculo && p.estado.veiculo.modelo, placaDoProt(p) ? fmtPlaca(placaDoProt(p)) : 'sem placa'].filter(Boolean).join(' · '),
-      dir: d ? brData(d).slice(0, 5) : '' }; }),
-      { v: '', t: 'Sem protocolo' }];
+    return [{ v: '', t: 'Sem protocolo' },
+      ...ord.map(p => { const d = dataDoProtocolo(p.estado), modelo = p.estado.veiculo && p.estado.veiculo.modelo; return { v: p.id, t: modelo ? protoVeiculo(modelo) : 'Veículo não informado',
+        sub: [protoCurto(p.estado.serv && p.estado.serv.titulo), placaDoProt(p) ? fmtPlaca(placaDoProt(p)) : 'sem placa', protoNome(p.estado.cliente && p.estado.cliente.nome) || 'Sem nome'].filter(Boolean).join(' · '),
+        dir: d ? brData(d).slice(0, 5) : '' }; })];
   };
   const aplicarProt = p => {
     protSel = p; protEscolhido = true;
@@ -4866,7 +4866,7 @@ function renderNew(placaRaw) {
     if (!listaProt.length && !protSel) return preencher(protBox, null);
     const e = protSel && protSel.estado;
     preencher(protBox, el('div', { class: 'field' },
-      el('span', { class: 'label', text: 'Protocolo' }),
+      el('span', { class: 'label', text: 'Protocolo de agendamento' }),
       el('div', { class: 'row', style: 'gap:8px' },
         campoEscolha({ titulo: 'Protocolo deste veículo', valor: protSel ? protSel.id : protEscolhido ? '' : '-', vazio: protEscolhido ? 'Sem protocolo' : 'Escolher o protocolo…',
           opcoes: opcoesProt(), aoEscolher: v => aplicarProt(v ? listaProt.find(p => p.id === v) || null : null) }),
