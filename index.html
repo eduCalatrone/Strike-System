@@ -2247,12 +2247,32 @@ function escolherArquivo(id) {
 // às vezes abria na frontal. Se o navegador não liberar a câmera, cai no app de câmera do aparelho.
 // No iPhone usa sempre a câmera do aparelho: a do sistema pedia permissão a cada foto no app da tela
 // inicial (e uma vez por dia no Safari); a do aparelho não pede e já abre na traseira.
-async function pickPhoto(origem = 'camera') {
+async function pickPhoto(origem) {
+  // iPhone sem origem escolhida (fotos de etapa): pergunta antes, em vez de abrir a câmera direto.
+  if (!origem && eIOS()) return escolherOrigemFoto();
   if (origem !== 'galeria' && !eIOS() && canLive()) {
     const r = await fotoPelaCamera();
     if (r !== undefined) return r; // Blob da foto, arquivo da galeria ou null (cancelou)
   }
   return escolherArquivo(origem === 'galeria' ? 'file-photo' : 'file-cam');
+}
+// "Tirar foto" ou "Galeria". O arquivo é pedido no próprio toque do botão (o iPhone exige).
+function escolherOrigemFoto() {
+  return new Promise(resolve => {
+    const d = el('dialog', { class: 'sheet', 'aria-label': 'Adicionar foto' });
+    let fim = false;
+    const fechar = r => { if (fim) return; fim = true; if (d.open) d.close(); d.remove(); resolve(r); };
+    const abrir = id => { const arquivo = escolherArquivo(id); fechar(arquivo); };
+    d.addEventListener('cancel', e => { e.preventDefault(); fechar(null); });
+    d.addEventListener('click', e => { if (e.target === d) fechar(null); });
+    d.append(el('div', { class: 'sheet-in' },
+      el('div', { class: 'card-head' }, el('h2', { text: 'Adicionar foto' }), el('button', { class: 'link-btn', type: 'button', onclick: () => fechar(null) }, 'Cancelar')),
+      el('div', { class: 'actions' },
+        el('button', { class: 'btn btn--primary btn--lg grow', type: 'button', onclick: () => abrir('file-cam') }, icon('camera'), 'Tirar foto'),
+        el('button', { class: 'btn btn--lg grow', type: 'button', onclick: () => abrir('file-photo') }, icon('image'), 'Galeria'))));
+    document.body.append(d);
+    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  });
 }
 // Devolve: Blob (foto), File (escolheu na galeria), null (cancelou) ou undefined (câmera indisponível).
 let camAberta = false; // evita abrir a câmera duas vezes (toque duplo)
@@ -5011,7 +5031,7 @@ function fotosDaEtapa(nome, primeira, { semFotoOk = false } = {}) {
       aviso.hidden = !semFotoOk || lista.length > 0;
     };
     d.addEventListener('cancel', e => { e.preventDefault(); fechar(null); });
-    const maisUma = el('button', { class: 'btn btn--lg grow', type: 'button', onclick: async () => { add(await pickPhoto()); desenhar(); } }, icon('camera'), el('span', { text: 'Mais uma foto' }));
+    const maisUma = el('button', { class: 'btn btn--lg grow', type: 'button', onclick: async () => { add(await pickPhoto('camera')); desenhar(); } }, icon('camera'), el('span', { text: 'Mais uma foto' }));
     const aviso = el('p', { class: 'hint', text: 'Nesta etapa a foto é opcional.' });
     preencher(d, el('div', { class: 'sheet-in' },
       el('div', { class: 'card-head' }, el('h2', { text: nome }), el('button', { class: 'link-btn', type: 'button', onclick: () => fechar(null) }, 'Cancelar')),
